@@ -82,8 +82,8 @@
       "description": "Slack integration: Web API connector (bot token), read-only user-token connectors that see what each person sees (their DMs, group DMs and channels, plus search), a separate user-token connector that posts as that person, mrkdwn formatting skill, and an assistant agent that posts, reads, and summarizes conversations.",
       "author": "Sinas",
       "path": "packages/slack/package.yaml",
-      "sha256": "469d5f2695839773da828550340a0c7a2d5085097579ed439b9c12999971d451",
-      "size": 29405,
+      "sha256": "71be1391969c5981e23c196792df88b4929e9b4e17a4228ff2b27329d1347b24",
+      "size": 29783,
       "readme": "packages/slack/README.md"
     },
     {
