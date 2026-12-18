@@ -20,10 +20,30 @@ Since 0.2.0 it also has two read-only **user-token** connectors (requires Sinas 
 
 ## Prerequisites (Slack app, one-time)
 
-1. Create an app at [api.slack.com/apps](https://api.slack.com/apps) (from scratch).
-2. **OAuth & Permissions → Bot Token Scopes**: `chat:write`, `channels:read`, `channels:history`, `channels:join`, `groups:read`, `groups:history`, `im:write`, `im:read`, `im:history`, `users:read`, `reactions:write`.
-3. **Install to Workspace** and copy the Bot User OAuth Token (`xoxb-...`).
-4. Invite the bot to private channels it should read (`/invite @yourbot`); it can join public channels itself.
+The quickest way: at [api.slack.com/apps](https://api.slack.com/apps) choose **Create New App → From a manifest**, pick the workspace and paste [`app-manifest.yaml`](app-manifest.yaml). It sets up the bot scopes and the user scopes below, with token rotation off. Then:
+
+1. **Install to Workspace** and copy the Bot User OAuth Token (`xoxb-...`) and, for the user-token connectors, the User OAuth Token (`xoxp-...`) from **OAuth & Permissions**.
+2. Invite the bot to private channels it should read (`/invite @yourbot`); it can join public channels itself.
+
+By hand instead: create the app from scratch, add these **Bot Token Scopes** under **OAuth & Permissions**: `chat:write`, `channels:read`, `channels:history`, `channels:join`, `groups:read`, `groups:history`, `im:write`, `im:read`, `im:history`, `users:read`, `reactions:write`, and the user scopes in [step 1](#1-add-user-scopes-to-the-slack-app) below.
+
+### With Sinas on HTTPS
+
+The manifest leaves out what Slack only accepts on a reachable HTTPS URL. For per-user OAuth (`slack/user-api`) and inbound events, add to the manifest before pasting it (or later under **App Manifest**):
+
+```yaml
+oauth_config:
+  redirect_urls:
+    - https://<your-sinas-domain>/auth/connectors/oauth/callback
+settings:
+  event_subscriptions:
+    request_url: https://<your-sinas-domain>/webhooks/slack/events
+    bot_events:
+      - app_mention
+      - message.im
+```
+
+Slack checks the events URL when it saves, so install this package first.
 
 ## Install
 
@@ -39,7 +59,7 @@ Upgrading from 0.1.0: the bot connector, agent, functions and webhook are unchan
 
 ### 1. Add user scopes to the Slack app
 
-**OAuth & Permissions → User Token Scopes**: `channels:history`, `channels:read`, `groups:history`, `groups:read`, `im:history`, `im:read`, `mpim:history`, `mpim:read`, `users:read`, `search:read`. Then **Reinstall to Workspace**.
+Already done if you created the app from [`app-manifest.yaml`](app-manifest.yaml). Otherwise, **OAuth & Permissions → User Token Scopes**: `channels:history`, `channels:read`, `groups:history`, `groups:read`, `im:history`, `im:read`, `mpim:history`, `mpim:read`, `users:read`, `search:read`. Then **Reinstall to Workspace**.
 
 Leave **token rotation** off. Sinas reads the user token from `authed_user` in Slack's code exchange, but a rotated token's refresh answer has a different shape, so refresh would fail.
 
