@@ -13,7 +13,7 @@ Since 0.2.0 it also has two read-only **user-token** connectors (requires Sinas 
 | Connector | `slack/web-api` | Bot token: chat.postMessage/update, conversations list/history/replies/join/open, users, reactions, permalinks (11 operations) |
 | Connector | `slack/user-api` | User token via per-user OAuth (Connect button). Read-only: auth.test, users.conversations, conversations info/history/replies, search.messages, permalinks, users (9 operations). Needs Sinas on an HTTPS URL. |
 | Connector | `slack/user-token-api` | The same 9 operations with a user token each person pastes as their private Secret `SLACK_USER_TOKEN`. Works on `http://localhost`. |
-| Connector | `slack/user-write-api` | Posts **as the user** with the same private Secret: `post-message` (chat.postMessage, thread replies) and `update-message` (chat.update, own messages only). No delete. Needs the user scope `chat:write`. |
+| Connector | `slack/user-write-api` | Posts **as the user** with the same private Secret: `post-message` (chat.postMessage, thread replies) and `update-message` (chat.update, own messages only), plus `auth-test` to check the token's scopes. No delete. Needs the user scope `chat:write`. |
 | Skill | `slack/formatting` | mrkdwn (≠ markdown), mentions, threading semantics, `ok:false` error handling |
 | Agent | `slack/assistant` | Post, thread-reply, summarize channels/threads, DM; answers inbound mentions/DMs |
 | Function | `slack/events_handler` | Fast Events API receiver: challenge echo, bot/loop filtering, enqueue (raw-mode webhook at `slack/events`) |
@@ -93,6 +93,7 @@ Set `perUser: {connector: slack/user-token-api}` (or `slack/user-api`) on a pipe
 
 | Operation | Tool name agents see | Slack method |
 |---|---|---|
+| `auth-test` | `connector__slack__user-write-api__auth-test` | `auth.test`: posts nothing. Use it to check readiness: the `x-oauth-scopes` response header must include `chat:write` |
 | `post-message` | `connector__slack__user-write-api__post-message` | `chat.postMessage`: `channel`, `text` (mrkdwn), optional `thread_ts`; `reply_broadcast` stays false unless the user asks |
 | `update-message` | `connector__slack__user-write-api__update-message` | `chat.update`: `channel`, `ts`, `text`. Slack only lets a user edit their own messages |
 
@@ -116,11 +117,13 @@ agents:
         operations: [post-message, update-message]
     toolApprovals:
       rules:
+        - match: "connector__*__user-write-api__auth-test"
+          action: auto
         - match: "connector__*__user-write-api__*"
           action: ask
 ```
 
-`toolApprovals` rules are globs over the tool name, first match wins. Note that "always allow" on an approval prompt stops asking for that tool for the rest of that chat; leave it unclicked if every post should be checked.
+`toolApprovals` rules are globs over the tool name, first match wins, so the harmless `auth-test` runs without a prompt and everything else in the connector is held. Note that "always allow" on an approval prompt stops asking for that tool for the rest of that chat; leave it unclicked if every post should be checked.
 
 ### Add the scope
 

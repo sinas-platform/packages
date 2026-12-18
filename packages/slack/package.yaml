@@ -494,6 +494,18 @@ spec:
         maxAttempts: 1
       timeoutSeconds: 30
       operations:
+        - name: auth-test
+          method: GET
+          path: /auth.test
+          description: >
+            Check the token without posting: who it belongs to. The
+            x-oauth-scopes response header lists its scopes; posting needs
+            chat:write.
+          requestBodyMapping: query
+          parameters:
+            type: object
+            properties: {}
+
         - name: post-message
           method: POST
           path: /chat.postMessage
