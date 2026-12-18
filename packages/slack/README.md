@@ -13,6 +13,7 @@ Since 0.2.0 it also has two read-only **user-token** connectors (requires Sinas 
 | Connector | `slack/web-api` | Bot token: chat.postMessage/update, conversations list/history/replies/join/open, users, reactions, permalinks (11 operations) |
 | Connector | `slack/user-api` | User token via per-user OAuth (Connect button). Read-only: auth.test, users.conversations, conversations info/history/replies, search.messages, permalinks, users (9 operations). Needs Sinas on an HTTPS URL. |
 | Connector | `slack/user-token-api` | The same 9 operations with a user token each person pastes as their private Secret `SLACK_USER_TOKEN`. Works on `http://localhost`. |
+| Connector | `slack/user-write-api` | Posts **as the user** with the same private Secret: `post-message` (chat.postMessage, thread replies) and `update-message` (chat.update, own messages only), plus `auth-test` to check the token's scopes. No delete. Needs the user scope `chat:write`. |
 | Skill | `slack/formatting` | mrkdwn (≠ markdown), mentions, threading semantics, `ok:false` error handling |
 | Agent | `slack/assistant` | Post, thread-reply, summarize channels/threads, DM; answers inbound mentions/DMs |
 | Function | `slack/events_handler` | Fast Events API receiver: challenge echo, bot/loop filtering, enqueue (raw-mode webhook at `slack/events`) |
@@ -80,11 +81,61 @@ Never create a *shared* `SLACK_USER_TOKEN`: everyone would then read Slack as th
 
 ### Pipelines over a user connector
 
-Set `perUser: {connector: slack/user-token-api}` (or `slack/user-api`) on a pipeline to run it once per person who has stored a token (or connected). Each run executes as that person, with their token. Calls through `slack/user-token-api` and `slack/user-api` stay read-only: no operation posts, edits or deletes.
+Set `perUser: {connector: slack/user-token-api}` (or `slack/user-api`) on a pipeline to run it once per person who has stored a token (or connected). Each run executes as that person, with their token. Calls through `slack/user-token-api` and `slack/user-api` stay read-only: no operation posts, edits or deletes. Posting is in `slack/user-write-api`, below.
 
 ### Rate limits
 
 `search.messages` is Tier 2 (about 20 calls a minute), `conversations.history` and `conversations.replies` Tier 3 (about 50). Slack applies much lower limits for history and replies (1 call a minute, 15 messages) to new apps that are distributed commercially outside the Marketplace; an app installed only in your own workspace is not affected. A poller that wants everything new should prefer one `search.messages` call over walking every conversation.
+
+## Posting as a user (`slack/user-write-api`)
+
+`slack/user-write-api` posts with the user's own token, so messages appear under their name, not the bot's. It uses the same private Secret `SLACK_USER_TOKEN` as `slack/user-token-api`.
+
+| Operation | Tool name agents see | Slack method |
+|---|---|---|
+| `auth-test` | `connector__slack__user-write-api__auth-test` | `auth.test`: posts nothing. Use it to check readiness: the `x-oauth-scopes` response header must include `chat:write` |
+| `post-message` | `connector__slack__user-write-api__post-message` | `chat.postMessage`: `channel`, `text` (mrkdwn), optional `thread_ts`; `reply_broadcast` stays false unless the user asks |
+| `update-message` | `connector__slack__user-write-api__update-message` | `chat.update`: `channel`, `ts`, `text`. Slack only lets a user edit their own messages |
+
+There is no delete operation, and the connector never retries (`maxAttempts: 1`), so a timeout can't post twice.
+
+### Why a separate connector
+
+Read and write are different connectors so that giving an agent read never gives it write. An agent's `enabledConnectors` lists connectors and operations: an agent with only `slack/user-token-api` (or `slack/user-api`) can read everything the user can see but has no tool that posts. Posting is a deliberate, separate grant.
+
+### Hold every post for the person
+
+An agent that gets `slack/user-write-api` should ask before each call. Add a tool-approval rule, so Sinas holds every post or edit until the person approves it:
+
+```yaml
+agents:
+  - namespace: my
+    name: slack-drafter
+    enabledConnectors:
+      - connector: slack/user-token-api
+      - connector: slack/user-write-api
+        operations: [post-message, update-message]
+    toolApprovals:
+      rules:
+        - match: "connector__*__user-write-api__auth-test"
+          action: auto
+        - match: "connector__*__user-write-api__*"
+          action: ask
+```
+
+`toolApprovals` rules are globs over the tool name, first match wins, so the harmless `auth-test` runs without a prompt and everything else in the connector is held. Note that "always allow" on an approval prompt stops asking for that tool for the rest of that chat; leave it unclicked if every post should be checked.
+
+### Add the scope
+
+The read scopes are not enough: the token needs `chat:write` as a **user** scope.
+
+1. In the Slack app, **OAuth & Permissions → User Token Scopes**: add `chat:write` (or uncomment it in [`app-manifest.yaml`](app-manifest.yaml) under **App Manifest**).
+2. **Reinstall to Workspace** and approve.
+3. Copy the **User OAuth Token** (`xoxp-...`) again and replace the value of your private Secret `SLACK_USER_TOKEN` in Sinas. Slack may keep the same token string, but replacing it makes sure the stored token carries the new scope.
+
+Without the scope, `post-message` answers `ok: false` with `missing_scope`.
+
+Only a pasted-token variant exists. A per-user OAuth write connector would need its own **Connect** (Sinas keeps OAuth tokens per connector) and Sinas on HTTPS; it isn't included yet.
 
 ## Example prompts
 

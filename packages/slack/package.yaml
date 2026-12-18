@@ -2,12 +2,13 @@ apiVersion: sinas.co/v1
 kind: SinasPackage
 package:
   name: slack
-  version: "0.2.0"
+  version: "0.3.0"
   description: >
     Slack integration: Web API connector (bot token), read-only user-token
     connectors that see what each person sees (their DMs, group DMs and
-    channels, plus search), mrkdwn formatting skill, and an assistant agent
-    that posts, reads, and summarizes conversations.
+    channels, plus search), a separate user-token connector that posts as
+    that person, mrkdwn formatting skill, and an assistant agent that posts,
+    reads, and summarizes conversations.
   author: Sinas
   url: https://github.com/sinas-platform/sinas-packages
 
@@ -469,6 +470,97 @@ spec:
         backoff: exponential
       timeoutSeconds: 30
       operations: *user_operations
+
+    # Posts AS the user (their user token), so messages appear under their
+    # name. A separate connector on purpose: an agent that is given the
+    # read connectors can't post, and an agent given this one should get a
+    # tool-approval rule that holds every call for the person (see README).
+    # Same private Secret as slack/user-token-api; the token needs the user
+    # scope chat:write. No delete operation.
+    - namespace: slack
+      name: user-write-api
+      description: >
+        Slack Web API as the calling user, with the user token they stored
+        as their private Secret SLACK_USER_TOKEN: post messages and thread
+        replies under their own name, and edit their own messages. Needs the
+        user scope chat:write. No delete.
+      baseUrl: https://slack.com/api
+      auth:
+        type: bearer
+        secret: "{{SLACK_USER_TOKEN}}"
+      headers:
+        Content-Type: application/json; charset=utf-8
+      retry:
+        maxAttempts: 1
+      timeoutSeconds: 30
+      operations:
+        - name: auth-test
+          method: GET
+          path: /auth.test
+          description: >
+            Check the token without posting: who it belongs to. The
+            x-oauth-scopes response header lists its scopes; posting needs
+            chat:write.
+          requestBodyMapping: query
+          parameters:
+            type: object
+            properties: {}
+
+        - name: post-message
+          method: POST
+          path: /chat.postMessage
+          description: >
+            Post a message as the user, in a channel, DM or group DM they are
+            in. Use thread_ts to reply in a thread. Text is Slack mrkdwn (see
+            the slack/formatting skill), not markdown. Every call posts for
+            real under the user's name: show the user the exact text and
+            target first.
+          requestBodyMapping: json
+          parameters:
+            type: object
+            properties:
+              channel:
+                type: string
+                description: Conversation id (C..., G..., D...) the user is a member of.
+              text:
+                type: string
+                description: Message text in Slack mrkdwn.
+              thread_ts:
+                type: string
+                description: ts of the parent message, to reply in its thread.
+              reply_broadcast:
+                type: boolean
+                default: false
+                description: >
+                  With thread_ts, also show the reply in the channel. Leave
+                  false unless the user asks for it.
+              mrkdwn:
+                type: boolean
+                default: true
+                description: Render text as mrkdwn (default true).
+              unfurl_links:
+                type: boolean
+            required: [channel, text]
+
+        - name: update-message
+          method: POST
+          path: /chat.update
+          description: >
+            Edit one of the user's own messages (Slack refuses others' with
+            cant_update_message). Replaces the text.
+          requestBodyMapping: json
+          parameters:
+            type: object
+            properties:
+              channel:
+                type: string
+              ts:
+                type: string
+                description: ts of the user's message to edit.
+              text:
+                type: string
+                description: The new text, in Slack mrkdwn.
+            required: [channel, ts, text]
 
   # ─────────────────────────────────────────────
   # Functions (inbound events)
