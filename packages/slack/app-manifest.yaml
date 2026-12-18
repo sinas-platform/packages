@@ -1,0 +1,46 @@
+# Slack app manifest for the slack package. Paste it at
+# https://api.slack.com/apps -> Create New App -> From a manifest.
+#
+# It works with Sinas on any URL, including http://localhost: it sets up the
+# bot token (slack/web-api) and the user token scopes (slack/user-api and
+# slack/user-token-api), without redirect URLs or event subscriptions, which
+# Slack only accepts on a reachable HTTPS URL. To add those, see "With Sinas
+# on HTTPS" in README.md.
+display_information:
+  name: Sinas
+  description: Sinas agents and pipelines in Slack.
+features:
+  bot_user:
+    display_name: Sinas
+    always_online: false
+oauth_config:
+  scopes:
+    bot:
+      - chat:write
+      - channels:read
+      - channels:history
+      - channels:join
+      - groups:read
+      - groups:history
+      - im:write
+      - im:read
+      - im:history
+      - users:read
+      - reactions:write
+    user:
+      - channels:history
+      - channels:read
+      - groups:history
+      - groups:read
+      - im:history
+      - im:read
+      - mpim:history
+      - mpim:read
+      - users:read
+      - search:read
+settings:
+  org_deploy_enabled: false
+  socket_mode_enabled: false
+  # Sinas reads the user token from the code exchange's authed_user; a
+  # rotated token's refresh answer has another shape, so keep this off.
+  token_rotation_enabled: false

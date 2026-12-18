@@ -2,12 +2,12 @@ apiVersion: sinas.co/v1
 kind: SinasPackage
 package:
   name: slack
-  version: "0.1.0"
+  version: "0.2.0"
   description: >
-    Slack integration: Web API connector (bot token), mrkdwn formatting
-    skill, and an assistant agent that posts, reads, and summarizes
-    conversations. Inbound events arrive in a later version (pending
-    platform webhook features).
+    Slack integration: Web API connector (bot token), read-only user-token
+    connectors that see what each person sees (their DMs, group DMs and
+    channels, plus search), mrkdwn formatting skill, and an assistant agent
+    that posts, reads, and summarizes conversations.
   author: Sinas
   url: https://github.com/sinas-platform/sinas-packages
 
@@ -22,6 +22,22 @@ spec:
         Bot User OAuth Token (xoxb-...) from your Slack app's
         "OAuth & Permissions" page after installing it to the workspace.
       required: true
+
+    - name: SLACK_CLIENT_ID
+      type: text
+      description: >
+        Client ID of your Slack app (Basic Information page), used by the
+        per-user OAuth connector slack/user-api. Every Slack app has one,
+        so fill it in even if you only use pasted user tokens
+        (slack/user-token-api).
+      required: true
+
+    - name: SLACK_CLIENT_SECRET
+      type: secret
+      description: >
+        Client secret of your Slack app (Basic Information page). Only
+        needed for slack/user-api (per-user OAuth). Leave empty otherwise.
+      required: false
 
     - name: SINAS_INTERNAL_URL
       type: text
@@ -237,6 +253,222 @@ spec:
                 type: string
                 description: Emoji name without colons, e.g. "white_check_mark".
             required: [channel, timestamp, name]
+
+    # Read-only connectors that act as one Slack user (a user token,
+    # xoxp-...), so they see that person's DMs, group DMs and every channel
+    # they are in, and can search. Two ways to get the token, one connector
+    # each; the operations are identical (a YAML anchor, defined once).
+
+    # Per-user OAuth: each user clicks Connect. Slack only accepts HTTPS
+    # redirect URLs, so this needs Sinas on an HTTPS public URL.
+    - namespace: slack
+      name: user-api
+      description: >
+        Slack Web API as the connected user (per-user OAuth, user token):
+        that person's DMs, group DMs, channels, threads and search.
+        Read-only. Needs Sinas on an HTTPS public URL.
+      baseUrl: https://slack.com/api
+      auth:
+        type: oauth2_authorization_code
+        # User scopes go in user_scope (Slack's `scope` is for bot scopes),
+        # so they are baked into the authorize URL and `scopes` stays empty.
+        authorizeUrl: "https://slack.com/oauth/v2/authorize?user_scope=channels:history,channels:read,groups:history,groups:read,im:history,im:read,mpim:history,mpim:read,users:read,search:read"
+        tokenUrl: https://slack.com/api/oauth.v2.access
+        clientId: "${{ vars.SLACK_CLIENT_ID }}"
+        secret: "{{SLACK_CLIENT_SECRET}}"
+        clientAuthMethod: body
+        # Slack answers HTTP 200 with ok:false on errors and puts the user
+        # token under authed_user (the top-level token, if any, is the bot's).
+        tokenResponsePaths:
+          accessToken: authed_user.access_token
+          refreshToken: authed_user.refresh_token
+          expiresIn: authed_user.expires_in
+          scope: authed_user.scope
+          successFlag: ok
+          error: error
+      headers:
+        Content-Type: application/json; charset=utf-8
+      retry:
+        maxAttempts: 3
+        backoff: exponential
+      timeoutSeconds: 30
+      operations: &user_operations
+        - name: auth-test
+          method: GET
+          path: /auth.test
+          description: Who the token belongs to (user id, team id, workspace URL).
+          requestBodyMapping: query
+          parameters:
+            type: object
+            properties: {}
+
+        - name: list-my-conversations
+          method: GET
+          path: /users.conversations
+          description: >
+            Conversations the user is a member of: public and private
+            channels, DMs and group DMs.
+          requestBodyMapping: query
+          parameters:
+            type: object
+            properties:
+              types:
+                type: string
+                description: 'Comma-separated: "public_channel,private_channel,mpim,im".'
+              exclude_archived:
+                type: boolean
+              limit:
+                type: integer
+                description: Up to 200 recommended.
+              cursor:
+                type: string
+                description: next_cursor from a previous response.
+
+        - name: get-conversation-info
+          method: GET
+          path: /conversations.info
+          description: A conversation's name, type (is_im, is_mpim, is_private) and members count.
+          requestBodyMapping: query
+          parameters:
+            type: object
+            properties:
+              channel:
+                type: string
+            required: [channel]
+
+        - name: get-history
+          method: GET
+          path: /conversations.history
+          description: >
+            Messages of a conversation the user is in, newest first. Thread
+            replies are not included; fetch them per parent with get-replies.
+          requestBodyMapping: query
+          parameters:
+            type: object
+            properties:
+              channel:
+                type: string
+              limit:
+                type: integer
+              cursor:
+                type: string
+              oldest:
+                type: string
+                description: Unix timestamp lower bound (exclusive unless inclusive=true).
+              latest:
+                type: string
+              inclusive:
+                type: boolean
+            required: [channel]
+
+        - name: get-replies
+          method: GET
+          path: /conversations.replies
+          description: A thread, all replies under a parent message ts.
+          requestBodyMapping: query
+          parameters:
+            type: object
+            properties:
+              channel:
+                type: string
+              ts:
+                type: string
+              limit:
+                type: integer
+              cursor:
+                type: string
+              oldest:
+                type: string
+            required: [channel, ts]
+
+        - name: search-messages
+          method: GET
+          path: /search.messages
+          description: >
+            Search everything the user can see (channels, DMs, group DMs).
+            Supports Slack search modifiers: in:#channel, from:@name,
+            after:YYYY-MM-DD, before:YYYY-MM-DD. Matches carry channel,
+            user, ts, text and permalink.
+          requestBodyMapping: query
+          parameters:
+            type: object
+            properties:
+              query:
+                type: string
+              sort:
+                type: string
+                description: '"score" (default) or "timestamp".'
+              sort_dir:
+                type: string
+                description: '"desc" (default) or "asc".'
+              count:
+                type: integer
+                description: Results per page, up to 100.
+              page:
+                type: integer
+            required: [query]
+
+        - name: get-permalink
+          method: GET
+          path: /chat.getPermalink
+          description: A permanent URL for a message.
+          requestBodyMapping: query
+          parameters:
+            type: object
+            properties:
+              channel:
+                type: string
+              message_ts:
+                type: string
+            required: [channel, message_ts]
+
+        - name: get-user-info
+          method: GET
+          path: /users.info
+          description: A user's profile (real name, display name, tz) by user id.
+          requestBodyMapping: query
+          parameters:
+            type: object
+            properties:
+              user:
+                type: string
+            required: [user]
+
+        - name: list-users
+          method: GET
+          path: /users.list
+          description: Workspace users, to resolve a name to a user id.
+          requestBodyMapping: query
+          parameters:
+            type: object
+            properties:
+              limit:
+                type: integer
+              cursor:
+                type: string
+
+    # Pasted user token: works wherever the OAuth redirect can't (Sinas on
+    # http://localhost). Each user stores their own xoxp- token as a
+    # PRIVATE Secret named SLACK_USER_TOKEN. There is deliberately no
+    # shared one: a shared SLACK_USER_TOKEN would let every user read as
+    # its owner.
+    - namespace: slack
+      name: user-token-api
+      description: >
+        Slack Web API as the calling user, with the user token they stored
+        as their private Secret SLACK_USER_TOKEN: their DMs, group DMs,
+        channels, threads and search. Read-only.
+      baseUrl: https://slack.com/api
+      auth:
+        type: bearer
+        secret: "{{SLACK_USER_TOKEN}}"
+      headers:
+        Content-Type: application/json; charset=utf-8
+      retry:
+        maxAttempts: 3
+        backoff: exponential
+      timeoutSeconds: 30
+      operations: *user_operations
 
   # ─────────────────────────────────────────────
   # Functions (inbound events)
