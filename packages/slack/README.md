@@ -25,7 +25,7 @@ The quickest way: at [api.slack.com/apps](https://api.slack.com/apps) choose **C
 1. **Install to Workspace** and copy the Bot User OAuth Token (`xoxb-...`) and, for the user-token connectors, the User OAuth Token (`xoxp-...`) from **OAuth & Permissions**.
 2. Invite the bot to private channels it should read (`/invite @yourbot`); it can join public channels itself.
 
-By hand instead: create the app from scratch, add these **Bot Token Scopes** under **OAuth & Permissions**: `chat:write`, `channels:read`, `channels:history`, `channels:join`, `groups:read`, `groups:history`, `im:write`, `im:read`, `im:history`, `users:read`, `reactions:write`, and the user scopes in [step 1](#1-add-user-scopes-to-the-slack-app) below.
+By hand instead: create the app from scratch, add these **Bot Token Scopes** under **OAuth & Permissions**: `chat:write`, `channels:read`, `channels:history`, `channels:join`, `groups:read`, `groups:history`, `im:write`, `im:read`, `im:history`, `users:read`, `reactions:write`, `app_mentions:read` (for the `app_mention` event), and the user scopes in [step 1](#1-add-user-scopes-to-the-slack-app) below.
 
 ### With Sinas on HTTPS
 

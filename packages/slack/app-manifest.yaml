@@ -27,6 +27,8 @@ oauth_config:
       - im:history
       - users:read
       - reactions:write
+      # For the app_mention event (inbound events, see README.md).
+      - app_mentions:read
     user:
       - channels:history
       - channels:read
