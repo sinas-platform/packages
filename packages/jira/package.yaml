@@ -2,7 +2,7 @@ apiVersion: sinas.co/v1
 kind: SinasPackage
 package:
   name: jira
-  version: "0.1.0"
+  version: "0.1.1"
   description: >
     Jira Cloud integration: connectors for the Platform (REST v3) and Agile
     APIs, JQL and ADF skills, a general Jira assistant, and an hours-tracker
@@ -43,7 +43,7 @@ spec:
       baseUrl: "${{ vars.JIRA_BASE_URL }}"
       auth:
         type: basic
-        secret: "{{JIRA_CREDENTIALS}}"
+        secret: JIRA_CREDENTIALS
       headers:
         Content-Type: application/json
         Accept: application/json
@@ -443,7 +443,7 @@ spec:
       baseUrl: "${{ vars.JIRA_BASE_URL }}"
       auth:
         type: basic
-        secret: "{{JIRA_CREDENTIALS}}"
+        secret: JIRA_CREDENTIALS
       headers:
         Content-Type: application/json
         Accept: application/json

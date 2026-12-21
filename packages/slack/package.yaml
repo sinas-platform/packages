@@ -2,7 +2,7 @@ apiVersion: sinas.co/v1
 kind: SinasPackage
 package:
   name: slack
-  version: "0.1.0"
+  version: "0.1.1"
   description: >
     Slack integration: Web API connector (bot token), mrkdwn formatting
     skill, and an assistant agent that posts, reads, and summarizes
@@ -43,7 +43,7 @@ spec:
       baseUrl: https://slack.com/api
       auth:
         type: bearer
-        secret: "{{SLACK_BOT_TOKEN}}"
+        secret: SLACK_BOT_TOKEN
       headers:
         Content-Type: application/json; charset=utf-8
       retry:

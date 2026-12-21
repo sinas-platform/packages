@@ -2,7 +2,7 @@ apiVersion: sinas.co/v1
 kind: SinasPackage
 package:
   name: gmail
-  version: "0.1.0"
+  version: "0.1.1"
   description: >
     Gmail integration: Gmail API v1 connector with per-user OAuth, search
     and message-format skills, and an inbox assistant for triage,
@@ -46,7 +46,7 @@ spec:
         authorizeUrl: "https://accounts.google.com/o/oauth2/v2/auth?access_type=offline&prompt=consent"
         tokenUrl: https://oauth2.googleapis.com/token
         clientId: "${{ vars.GMAIL_CLIENT_ID }}"
-        secret: "{{GMAIL_CLIENT_SECRET}}"
+        secret: GMAIL_CLIENT_SECRET
         scopes:
           - https://www.googleapis.com/auth/gmail.modify
       headers:

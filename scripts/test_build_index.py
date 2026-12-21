@@ -96,3 +96,30 @@ class RequirementsTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ConnectorSecretTest(unittest.TestCase):
+    """auth.secret is a Secret's name; Sinas looks it up literally."""
+
+    def check(self, secret):
+        spec = {"connectors": [{"namespace": "gh", "name": "rest", "auth": {"type": "bearer", "secret": secret}}]}
+        build_index.connector_secrets(Path("packages/gh/package.yaml"), spec)
+
+    def test_a_bare_name_passes(self):
+        self.check("GITHUB_TOKEN")
+
+    def test_an_install_variable_passes(self):
+        self.check("${{ vars.TOKEN_SECRET }}")
+
+    def test_the_brace_form_fails(self):
+        with self.assertRaisesRegex(ValueError, "bare Secret name"):
+            self.check("{{GITHUB_TOKEN}}")
+
+    def test_no_auth_or_no_connectors_pass(self):
+        build_index.connector_secrets(Path("p"), {"connectors": [{"name": "x"}]})
+        build_index.connector_secrets(Path("p"), {})
+        build_index.connector_secrets(Path("p"), None)
+
+    def test_every_package_in_the_repo_passes(self):
+        for path in sorted((build_index.ROOT / "packages").glob("*/package.yaml")):
+            build_index.entry(path)

@@ -2,7 +2,7 @@ apiVersion: sinas.co/v1
 kind: SinasPackage
 package:
   name: google-calendar
-  version: "0.1.0"
+  version: "0.1.1"
   description: >
     Google Calendar integration: Calendar v3 connector with per-user OAuth
     (Connect your account), an event-format skill, and a scheduling agent
@@ -45,7 +45,7 @@ spec:
         authorizeUrl: "https://accounts.google.com/o/oauth2/v2/auth?access_type=offline&prompt=consent"
         tokenUrl: https://oauth2.googleapis.com/token
         clientId: "${{ vars.GOOGLE_CLIENT_ID }}"
-        secret: "{{GOOGLE_CLIENT_SECRET}}"
+        secret: GOOGLE_CLIENT_SECRET
         scopes:
           - https://www.googleapis.com/auth/calendar
       headers:

@@ -2,7 +2,7 @@ apiVersion: sinas.co/v1
 kind: SinasPackage
 package:
   name: google-drive-docs
-  version: "0.1.0"
+  version: "0.1.1"
   description: >
     Google Drive & Docs integration: Drive v3 and Docs v1 connectors with
     per-user OAuth, search-syntax and Docs-editing skills, and a librarian
@@ -44,7 +44,7 @@ spec:
         authorizeUrl: "https://accounts.google.com/o/oauth2/v2/auth?access_type=offline&prompt=consent"
         tokenUrl: https://oauth2.googleapis.com/token
         clientId: "${{ vars.GDRIVE_CLIENT_ID }}"
-        secret: "{{GDRIVE_CLIENT_SECRET}}"
+        secret: GDRIVE_CLIENT_SECRET
         scopes:
           - https://www.googleapis.com/auth/drive
       headers:
@@ -256,7 +256,7 @@ spec:
         authorizeUrl: "https://accounts.google.com/o/oauth2/v2/auth?access_type=offline&prompt=consent"
         tokenUrl: https://oauth2.googleapis.com/token
         clientId: "${{ vars.GDRIVE_CLIENT_ID }}"
-        secret: "{{GDRIVE_CLIENT_SECRET}}"
+        secret: GDRIVE_CLIENT_SECRET
         scopes:
           - https://www.googleapis.com/auth/drive
       headers:

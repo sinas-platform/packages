@@ -2,7 +2,7 @@ apiVersion: sinas.co/v1
 kind: SinasPackage
 package:
   name: github
-  version: "0.1.0"
+  version: "0.1.1"
   description: >
     GitHub integration: REST API connector (issues, pull requests, Actions,
     code and file access, notifications), search-syntax skill, an assistant
@@ -35,7 +35,7 @@ spec:
       baseUrl: https://api.github.com
       auth:
         type: bearer
-        secret: "{{GITHUB_TOKEN}}"
+        secret: GITHUB_TOKEN
       headers:
         Accept: application/vnd.github+json
         X-GitHub-Api-Version: "2022-11-28"

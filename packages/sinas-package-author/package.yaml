@@ -2,7 +2,7 @@ apiVersion: sinas.co/v1
 kind: SinasPackage
 package:
   name: sinas-package-author
-  version: "0.4.0"
+  version: "0.4.1"
   description: >
     Skills + reference agent for authoring Sinas Packages. Split into focused
     skills: schema/workflow (preloaded), plus on-demand patterns for functions,
@@ -428,7 +428,7 @@ spec:
           baseUrl: https://your-site.atlassian.net
           auth:
             type: basic
-            secret: "{{JIRA_CREDENTIALS}}"   # references a Sinas secret by name
+            secret: JIRA_CREDENTIALS   # references a Sinas secret by name
           headers:
             Content-Type: application/json
           retry:
@@ -489,9 +489,9 @@ spec:
         ## Auth types
 
         - `type: none`
-        - `type: bearer`, `secret: "{{SECRET_NAME}}"` —
+        - `type: bearer`, `secret: SECRET_NAME` —
           `Authorization: Bearer <secret>`
-        - `type: basic`, `secret: "{{SECRET_NAME}}"` — secret value is
+        - `type: basic`, `secret: SECRET_NAME` — secret value is
           `user:password`, base64-encoded at request time
         - `type: api_key`, `header: X-Api-Key` — or send as query param
           with `position: query`, `paramName: key`
@@ -502,7 +502,7 @@ spec:
             type: oauth2_client_credentials
             tokenUrl: https://provider.com/oauth/token
             clientId: "${{ vars.CLIENT_ID }}"
-            secret: "{{CLIENT_SECRET}}"          # the OAuth client secret
+            secret: CLIENT_SECRET          # the OAuth client secret
             scopes: [read, write]                # optional
             clientAuthMethod: body               # body | basic
             tokenParams: { audience: "..." }     # optional extra token params
@@ -516,7 +516,7 @@ spec:
             authorizeUrl: https://provider.com/oauth/authorize
             tokenUrl: https://provider.com/oauth/token
             clientId: "${{ vars.CLIENT_ID }}"
-            secret: "{{CLIENT_SECRET}}"
+            secret: CLIENT_SECRET
             scopes: ["https://provider.com/scope.read"]
           ```
           Extra authorize-URL params can be baked into `authorizeUrl` as a

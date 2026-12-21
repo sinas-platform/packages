@@ -15,6 +15,7 @@ a package changed without regenerating the index.
 import argparse
 import hashlib
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -51,6 +52,24 @@ def requirements(path: Path, value) -> list[dict]:
     return out
 
 
+SECRET_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+
+
+def connector_secrets(path: Path, spec) -> None:
+    """A connector's auth.secret is the *name* of a Sinas Secret. Sinas looks it
+    up literally, so "{{NAME}}" finds nothing and every call goes out without
+    credentials. An install variable (${{ vars.X }}) is allowed."""
+    for conn in (spec or {}).get("connectors") or []:
+        secret = ((conn or {}).get("auth") or {}).get("secret")
+        if secret is None or "${{" in str(secret):
+            continue
+        if not SECRET_NAME.match(str(secret)):
+            raise ValueError(
+                f"{path}: connector '{conn.get('namespace')}/{conn.get('name')}' auth.secret "
+                f"must be a bare Secret name like GITHUB_TOKEN, got {secret!r}"
+            )
+
+
 def entry(path: Path) -> dict:
     raw = path.read_bytes()
     doc = yaml.safe_load(raw)
@@ -60,6 +79,7 @@ def entry(path: Path) -> dict:
     name, version = meta.get("name"), meta.get("version")
     if not name or not version:
         raise ValueError(f"{path}: package.name and package.version are required")
+    connector_secrets(path, doc.get("spec"))
     folder = path.parent
     if folder.name != name:
         raise ValueError(f"{path}: folder '{folder.name}' must match package name '{name}'")
