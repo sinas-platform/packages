@@ -7,6 +7,7 @@ Gmail integration for Sinas with per-user OAuth. The `gmail/assistant` agent sea
 | Resource | Name | Purpose |
 |---|---|---|
 | Connector | `gmail/gmail-api` | Gmail v1: search, messages/threads, labels, archive/trash, drafts, send, history (13 operations) |
+| Connector | `gmail/gmail-readonly` | Gmail v1, read-only (`gmail.readonly`): profile, history, messages (3 operations), for pipelines that sync new mail |
 | Skill | `gmail/search-operators` | Gmail query syntax + triage recipes |
 | Skill | `gmail/message-format` | MIME payload decoding and RFC 2822 raw-message building |
 | Agent | `gmail/assistant` | Inbox triage, summaries, labeling, reply drafts |
@@ -20,7 +21,7 @@ Follow the shared [Google OAuth setup guide](../../GOOGLE-SETUP.md): enable the 
 | `GMAIL_CLIENT_ID` | text | OAuth client ID (may be identical to the calendar package's) |
 | `GMAIL_CLIENT_SECRET` | secret | OAuth client secret (same value is fine; the name is package-scoped so each package manages its own secret lifecycle) |
 
-After install, each user clicks **Connect** on the connector in the console.
+After install, each user clicks **Connect** on the connector in the console. For `gmail/gmail-readonly`, also add the scope `https://www.googleapis.com/auth/gmail.readonly` to the consent screen; it is its own connect.
 
 ## Design choices worth knowing
 
