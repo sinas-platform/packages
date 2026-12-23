@@ -2,11 +2,12 @@ apiVersion: sinas.co/v1
 kind: SinasPackage
 package:
   name: google-drive-docs
-  version: "0.1.0"
+  version: "0.2.0"
   description: >
     Google Drive & Docs integration: Drive v3 and Docs v1 connectors with
-    per-user OAuth, search-syntax and Docs-editing skills, and a librarian
-    agent that finds, reads, creates, and edits documents.
+    per-user OAuth, read-only Drive and Drive Activity connectors for
+    syncing, search-syntax and Docs-editing skills, and a librarian agent
+    that finds, reads, creates, and edits documents.
   author: Sinas
   url: https://github.com/sinas-platform/sinas-packages
 
@@ -311,6 +312,207 @@ spec:
                 items: { type: object }
                 description: 'Docs API request objects, e.g. [{"replaceAllText": {...}}].'
             required: [documentId, requests]
+
+
+    # Read-only, for pipelines that follow what happens in a user's Drive
+    # (changes, revisions, comments) without write access. Each connector
+    # is its own consent: a user connects drive-readonly, and also
+    # activity-readonly for who-did-what on comments.
+    - namespace: gdrive
+      name: drive-readonly
+      description: >
+        Google Drive API v3, read-only: the user, the changes feed, file
+        lists, revisions and comments. For syncing what changed.
+      baseUrl: https://www.googleapis.com/drive/v3
+      auth:
+        type: oauth2_authorization_code
+        authorizeUrl: "https://accounts.google.com/o/oauth2/v2/auth?access_type=offline&prompt=consent"
+        tokenUrl: https://oauth2.googleapis.com/token
+        clientId: "${{ vars.GDRIVE_CLIENT_ID }}"
+        secret: "{{GDRIVE_CLIENT_SECRET}}"
+        scopes:
+          - https://www.googleapis.com/auth/drive.readonly
+      headers:
+        Accept: application/json
+      retry:
+        maxAttempts: 3
+        backoff: exponential
+      timeoutSeconds: 30
+      operations:
+        - name: get-about
+          method: GET
+          path: /about
+          description: The connected user (fields is required, e.g. "user").
+          requestBodyMapping: query
+          parameters:
+            type: object
+            properties:
+              fields:
+                type: string
+            required: [fields]
+
+        - name: get-start-page-token
+          method: GET
+          path: /changes/startPageToken
+          description: The changes feed's current position, to start following it from now.
+          requestBodyMapping: query
+          parameters:
+            type: object
+            properties:
+              supportsAllDrives:
+                type: boolean
+
+        - name: list-changes
+          method: GET
+          path: /changes
+          description: >
+            Files that changed since a page token, oldest first. The answer
+            has nextPageToken while more pages follow, else newStartPageToken
+            (where to continue next time).
+          requestBodyMapping: query
+          parameters:
+            type: object
+            properties:
+              pageToken:
+                type: string
+              pageSize:
+                type: integer
+                description: At most 1000.
+              fields:
+                type: string
+                description: 'e.g. "nextPageToken,newStartPageToken,changes(fileId,removed,time,file(id,name,mimeType,owners,ownedByMe,starred,parents))".'
+              includeRemoved:
+                type: boolean
+              includeItemsFromAllDrives:
+                type: boolean
+              supportsAllDrives:
+                type: boolean
+              restrictToMyDrive:
+                type: boolean
+              spaces:
+                type: string
+            required: [pageToken]
+
+        - name: list-files
+          method: GET
+          path: /files
+          description: Files matching a Drive search query (q), e.g. the user's starred folders.
+          requestBodyMapping: query
+          parameters:
+            type: object
+            properties:
+              q:
+                type: string
+                description: "e.g. \"starred = true and mimeType = 'application/vnd.google-apps.folder' and trashed = false\"."
+              fields:
+                type: string
+              pageSize:
+                type: integer
+              pageToken:
+                type: string
+              orderBy:
+                type: string
+              corpora:
+                type: string
+              includeItemsFromAllDrives:
+                type: boolean
+              supportsAllDrives:
+                type: boolean
+
+        - name: list-revisions
+          method: GET
+          path: /files/{{ fileId }}/revisions
+          description: A file's revisions, oldest first (id, modifiedTime, lastModifyingUser).
+          requestBodyMapping: path_and_query
+          parameters:
+            type: object
+            properties:
+              fileId:
+                type: string
+              fields:
+                type: string
+              pageSize:
+                type: integer
+                description: At most 1000.
+              pageToken:
+                type: string
+            required: [fileId]
+
+        - name: list-comments
+          method: GET
+          path: /files/{{ fileId }}/comments
+          description: >
+            A file's comments with their replies; with startModifiedTime only
+            those changed since (fields is required).
+          requestBodyMapping: path_and_query
+          parameters:
+            type: object
+            properties:
+              fileId:
+                type: string
+              fields:
+                type: string
+                description: 'e.g. "comments(id,createdTime,modifiedTime,author,content,quotedFileContent,resolved,deleted,replies(id,createdTime,author,content,action,deleted))".'
+              startModifiedTime:
+                type: string
+                description: RFC 3339; only comments changed since.
+              includeDeleted:
+                type: boolean
+              pageSize:
+                type: integer
+                description: At most 100.
+              pageToken:
+                type: string
+            required: [fileId, fields]
+
+    - namespace: gdrive
+      name: activity-readonly
+      description: >
+        Google Drive Activity API v2, read-only: who did what to which file
+        or comment (edits, comments with their mentions and assignments,
+        shares), filtered by time and action.
+      baseUrl: https://driveactivity.googleapis.com/v2
+      auth:
+        type: oauth2_authorization_code
+        authorizeUrl: "https://accounts.google.com/o/oauth2/v2/auth?access_type=offline&prompt=consent"
+        tokenUrl: https://oauth2.googleapis.com/token
+        clientId: "${{ vars.GDRIVE_CLIENT_ID }}"
+        secret: "{{GDRIVE_CLIENT_SECRET}}"
+        scopes:
+          - https://www.googleapis.com/auth/drive.activity.readonly
+      headers:
+        Accept: application/json
+      retry:
+        maxAttempts: 3
+        backoff: exponential
+      timeoutSeconds: 30
+      operations:
+        - name: query-activity
+          method: POST
+          path: /activity:query
+          description: >
+            Activity on the user's Drive, newest first. Without itemName or
+            ancestorName: the items the user can see in My Drive.
+          requestBodyMapping: json
+          parameters:
+            type: object
+            properties:
+              itemName:
+                type: string
+                description: '"items/<file id>": one file.'
+              ancestorName:
+                type: string
+                description: '"items/<folder id>": a folder and everything in it.'
+              filter:
+                type: string
+                description: 'e.g. ''time >= "2026-12-23T09:00:00Z" AND detail.action_detail_case:COMMENT''.'
+              pageSize:
+                type: integer
+              pageToken:
+                type: string
+              consolidationStrategy:
+                type: object
+                description: '{"none": {}} for every action on its own, {"legacy": {}} to group related ones.'
 
   # ─────────────────────────────────────────────
   # Skills

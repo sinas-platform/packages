@@ -48,12 +48,12 @@
     },
     {
       "name": "google-drive-docs",
-      "version": "0.1.0",
-      "description": "Google Drive & Docs integration: Drive v3 and Docs v1 connectors with per-user OAuth, search-syntax and Docs-editing skills, and a librarian agent that finds, reads, creates, and edits documents.",
+      "version": "0.2.0",
+      "description": "Google Drive & Docs integration: Drive v3 and Docs v1 connectors with per-user OAuth, read-only Drive and Drive Activity connectors for syncing, search-syntax and Docs-editing skills, and a librarian agent that finds, reads, creates, and edits documents.",
       "author": "Sinas",
       "path": "packages/google-drive-docs/package.yaml",
-      "sha256": "969f8d458a7ed19e16e02448c0939f0ae305a61d49971f82d43f6cdeb11ab8db",
-      "size": 18004,
+      "sha256": "0a2c2f7058a32e3f7a6d9f4cc8b1f04b80e69e4d781f5f640cc5a516610c36da",
+      "size": 25339,
       "readme": "packages/google-drive-docs/README.md"
     },
     {
