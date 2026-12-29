@@ -452,7 +452,7 @@ spec:
                 type: string
               fields:
                 type: string
-                description: 'e.g. "comments(id,createdTime,modifiedTime,author,content,quotedFileContent,resolved,deleted,replies(id,createdTime,author,content,action,deleted))".'
+                description: 'e.g. "nextPageToken,comments(id,createdTime,modifiedTime,author,content,quotedFileContent,resolved,deleted,replies(id,createdTime,author,content,action,deleted))".'
               startModifiedTime:
                 type: string
                 description: RFC 3339; only comments changed since.
