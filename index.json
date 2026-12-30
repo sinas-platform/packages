@@ -38,12 +38,12 @@
     },
     {
       "name": "google-calendar",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "description": "Google Calendar integration: Calendar v3 connector with per-user OAuth (Connect your account), an event-format skill, and a scheduling agent that finds slots, creates and updates events.",
       "author": "Sinas",
       "path": "packages/google-calendar/package.yaml",
-      "sha256": "0cc1c720a69f47a14bb6c0c8d59cd7da60b6ffbc4fa4326f856766ba0460ee12",
-      "size": 16019,
+      "sha256": "e57ae99bda98494258ec2d6f7ebb22dfa475f9ce67c57b984338cb9f907b9ba4",
+      "size": 16742,
       "readme": "packages/google-calendar/README.md"
     },
     {

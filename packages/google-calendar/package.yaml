@@ -2,7 +2,7 @@ apiVersion: sinas.co/v1
 kind: SinasPackage
 package:
   name: google-calendar
-  version: "0.1.0"
+  version: "0.1.1"
   description: >
     Google Calendar integration: Calendar v3 connector with per-user OAuth
     (Connect your account), an event-format skill, and a scheduling agent
@@ -105,6 +105,21 @@ spec:
               orderBy:
                 type: string
                 description: '"startTime" (requires singleEvents=true) or "updated".'
+              updatedMin:
+                type: string
+                description: >
+                  RFC3339 lower bound for an event's last modification: only
+                  events changed since then (with orderBy=updated, oldest
+                  change first). Includes events deleted since then.
+              showDeleted:
+                type: boolean
+                description: Include cancelled events (status "cancelled").
+              syncToken:
+                type: string
+                description: >
+                  nextSyncToken of an earlier full listing: only what changed
+                  since. Not combinable with timeMin, timeMax, updatedMin, q
+                  or orderBy. Expired: 410.
               maxResults:
                 type: integer
               pageToken:
