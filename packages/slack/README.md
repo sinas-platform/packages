@@ -49,7 +49,7 @@ Slack checks the events URL when it saves, so install this package first.
 
 | Variable | Type | Value |
 |---|---|---|
-| `SLACK_BOT_TOKEN` | secret | The `xoxb-...` bot token |
+| `SLACK_BOT_TOKEN` | secret | The `xoxb-...` bot token. Optional since 0.2.1: only the bot (`slack/web-api`, the agent, inbound events) uses it; leave it empty for an install where everyone uses their own token |
 | `SLACK_CLIENT_ID` | text | The app's Client ID (Basic Information). Required since 0.2.0, also when you only paste user tokens |
 | `SLACK_CLIENT_SECRET` | secret | The app's Client Secret. Optional; only `slack/user-api` (OAuth) uses it |
 
