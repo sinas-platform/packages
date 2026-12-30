@@ -27,13 +27,23 @@
       "readme": "packages/github/README.md"
     },
     {
-      "name": "gmail",
+      "name": "github-oauth",
       "version": "0.1.0",
+      "description": "GitHub per-user OAuth: a connector each user connects with one click and GitHub's consent screen (a GitHub OAuth App), for reading their notifications and the issues and pull requests they reach. No pasted tokens.",
+      "author": "Sinas",
+      "path": "packages/github-oauth/package.yaml",
+      "sha256": "a8155c5b93380bc3c2c1f1b9cb421040432248f41c338e28b5487bbfdbd91793",
+      "size": 2711,
+      "readme": "packages/github-oauth/README.md"
+    },
+    {
+      "name": "gmail",
+      "version": "0.2.0",
       "description": "Gmail integration: Gmail API v1 connector with per-user OAuth, search and message-format skills, and an inbox assistant for triage, summarizing, labeling, and drafting replies.",
       "author": "Sinas",
       "path": "packages/gmail/package.yaml",
-      "sha256": "795ccc5d5debf759834adb0af71f9de985aa0da0baa8cd2dbce2f5f1473a4589",
-      "size": 16474,
+      "sha256": "89fcfbd7f7c6d78ce2b5574e15459d1afe9b073618c7312f0d350235ec853ec8",
+      "size": 19062,
       "readme": "packages/gmail/README.md"
     },
     {

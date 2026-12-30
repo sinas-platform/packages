@@ -2,7 +2,7 @@ apiVersion: sinas.co/v1
 kind: SinasPackage
 package:
   name: gmail
-  version: "0.1.0"
+  version: "0.2.0"
   description: >
     Gmail integration: Gmail API v1 connector with per-user OAuth, search
     and message-format skills, and an inbox assistant for triage,
@@ -273,6 +273,80 @@ spec:
               pageToken:
                 type: string
             required: [startHistoryId]
+
+
+    # Read-only, for pipelines that follow a user's inbox (gmail.readonly).
+    # Its own connect: a user who only syncs never grants modify or send.
+    - namespace: gmail
+      name: gmail-readonly
+      description: >
+        Gmail API v1, read-only: the profile, mailbox history since a
+        historyId, and messages. For syncing new mail.
+      baseUrl: https://gmail.googleapis.com
+      auth:
+        type: oauth2_authorization_code
+        authorizeUrl: "https://accounts.google.com/o/oauth2/v2/auth?access_type=offline&prompt=consent"
+        tokenUrl: https://oauth2.googleapis.com/token
+        clientId: "${{ vars.GMAIL_CLIENT_ID }}"
+        secret: "{{GMAIL_CLIENT_SECRET}}"
+        scopes:
+          - https://www.googleapis.com/auth/gmail.readonly
+      headers:
+        Accept: application/json
+      retry:
+        maxAttempts: 3
+        backoff: exponential
+      timeoutSeconds: 30
+      operations:
+        - name: get-profile
+          method: GET
+          path: /gmail/v1/users/me/profile
+          description: The user's address, message count and current historyId.
+          requestBodyMapping: query
+          parameters:
+            type: object
+            properties: {}
+
+        - name: list-history
+          method: GET
+          path: /gmail/v1/users/me/history
+          description: Mailbox changes since a historyId, oldest first. Basis for incremental polling.
+          requestBodyMapping: query
+          parameters:
+            type: object
+            properties:
+              startHistoryId:
+                type: string
+              historyTypes:
+                type: array
+                items: { type: string }
+                description: 'e.g. ["messageAdded"].'
+              labelId:
+                type: string
+                description: Only changes affecting this label (e.g. INBOX).
+              maxResults:
+                type: integer
+              pageToken:
+                type: string
+            required: [startHistoryId]
+
+        - name: get-message
+          method: GET
+          path: /gmail/v1/users/me/messages/{{ messageId }}
+          description: A message; format=full for the body.
+          requestBodyMapping: path_and_query
+          parameters:
+            type: object
+            properties:
+              messageId:
+                type: string
+              format:
+                type: string
+                description: '"metadata", "full", or "minimal".'
+              metadataHeaders:
+                type: array
+                items: { type: string }
+            required: [messageId]
 
   # ─────────────────────────────────────────────
   # Skills

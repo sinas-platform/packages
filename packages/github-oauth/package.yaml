@@ -1,0 +1,85 @@
+apiVersion: sinas.co/v1
+kind: SinasPackage
+package:
+  name: github-oauth
+  version: "0.1.0"
+  description: >
+    GitHub per-user OAuth: a connector each user connects with one click and
+    GitHub's consent screen (a GitHub OAuth App), for reading their
+    notifications and the issues and pull requests they reach. No pasted
+    tokens.
+  author: Sinas
+  url: https://github.com/sinas-platform/sinas-packages
+
+spec:
+  variables:
+    - name: GITHUB_OAUTH_CLIENT_ID
+      type: text
+      description: Client ID of your GitHub OAuth App (Settings → Developer settings → OAuth Apps).
+      required: true
+
+    - name: GITHUB_OAUTH_CLIENT_SECRET
+      type: secret
+      description: Client secret of the same OAuth App.
+      required: true
+
+  connectors:
+    - namespace: github
+      name: user-api
+      description: >
+        GitHub REST API as the connected user (OAuth App user token):
+        who they are and their notifications. Scopes: notifications, and
+        repo to read the issues, pull requests and comments the
+        notifications point at in private repositories.
+      baseUrl: https://api.github.com
+      auth:
+        type: oauth2_authorization_code
+        authorizeUrl: https://github.com/login/oauth/authorize
+        tokenUrl: https://github.com/login/oauth/access_token
+        clientId: "${{ vars.GITHUB_OAUTH_CLIENT_ID }}"
+        secret: "{{GITHUB_OAUTH_CLIENT_SECRET}}"
+        scopes:
+          - notifications
+          - repo
+          - read:user
+      headers:
+        Accept: application/vnd.github+json
+        X-GitHub-Api-Version: "2022-11-28"
+        User-Agent: sinas-connector
+      retry:
+        maxAttempts: 3
+        backoff: exponential
+      timeoutSeconds: 30
+      operations:
+        - name: get-me
+          method: GET
+          path: /user
+          description: The connected user (login, name).
+          requestBodyMapping: query
+          parameters:
+            type: object
+            properties: {}
+
+        - name: list-notifications
+          method: GET
+          path: /notifications
+          description: The user's notifications, newest first.
+          requestBodyMapping: query
+          parameters:
+            type: object
+            properties:
+              all:
+                type: boolean
+                description: Include read notifications.
+              participating:
+                type: boolean
+              since:
+                type: string
+                description: RFC 3339; only notifications updated after.
+              before:
+                type: string
+              per_page:
+                type: integer
+                description: At most 50.
+              page:
+                type: integer
