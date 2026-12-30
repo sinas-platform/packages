@@ -40,6 +40,8 @@ oauth_config:
       - mpim:read
       - users:read
       - search:read
+      # Only for slack/user-write-api (posting as the user): uncomment.
+      # - chat:write
 settings:
   org_deploy_enabled: false
   socket_mode_enabled: false
