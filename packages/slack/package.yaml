@@ -37,7 +37,8 @@ spec:
       type: secret
       description: >
         Client secret of your Slack app (Basic Information page). Only
-        needed for slack/user-api (per-user OAuth). Leave empty otherwise.
+        needed for the per-user OAuth connectors (slack/user-api,
+        slack/user-write-oauth-api). Leave empty otherwise.
       required: false
 
     - name: SINAS_INTERNAL_URL

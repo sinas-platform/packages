@@ -53,7 +53,7 @@ Slack checks the events URL when it saves, so install this package first.
 |---|---|---|
 | `SLACK_BOT_TOKEN` | secret | The `xoxb-...` bot token |
 | `SLACK_CLIENT_ID` | text | The app's Client ID (Basic Information). Required since 0.2.0, also when you only paste user tokens |
-| `SLACK_CLIENT_SECRET` | secret | The app's Client Secret. Optional; only `slack/user-api` (OAuth) uses it |
+| `SLACK_CLIENT_SECRET` | secret | The app's Client Secret. Optional; the OAuth connectors (`slack/user-api`, `slack/user-write-oauth-api`) need it to finish Connect |
 
 Upgrading from 0.1.0: the bot connector, agent, functions and webhook are unchanged. The upgrade asks for `SLACK_CLIENT_ID`.
 
@@ -139,8 +139,9 @@ The read scopes are not enough: the token needs `chat:write` as a **user** scope
 `slack/user-write-oauth-api` has the same operations (`auth-test`, `post-message`, `update-message`; tool names `connector__slack__user-write-oauth-api__…`), but each user connects it with OAuth instead of storing a token, like `slack/user-api`. Its authorize URL asks only for the user scope `chat:write`, so reading and posting stay separate grants: someone can connect reading without ever allowing posts.
 
 1. In the Slack app, add the user scope `chat:write` (above) and the redirect URL `https://<your-sinas-domain>/auth/connectors/oauth/callback` if it isn't there yet.
-2. Each user clicks **Connect** on `slack/user-write-oauth-api` in the Sinas console and approves posting.
-3. Point the agent and its approval rules at `slack/user-write-oauth-api`; the globs above (`connector__*__user-write-api__*`) don't match it, so write them for `user-write-oauth-api`.
+2. Set the package's `SLACK_CLIENT_SECRET` (the app's Client Secret, Basic Information) if you left it empty: Connect can't finish without it. Reinstall the package with it, or update the variable.
+3. Each user clicks **Connect** on `slack/user-write-oauth-api` in the Sinas console and approves posting.
+4. Point the agent and its approval rules at `slack/user-write-oauth-api`; the globs above (`connector__*__user-write-api__*`) don't match it, so write them for `user-write-oauth-api`.
 
 Without the scope, `post-message` answers `ok: false` with `missing_scope`.
 
