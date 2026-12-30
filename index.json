@@ -78,12 +78,12 @@
     },
     {
       "name": "slack",
-      "version": "0.1.0",
-      "description": "Slack integration: Web API connector (bot token), mrkdwn formatting skill, and an assistant agent that posts, reads, and summarizes conversations. Inbound events arrive in a later version (pending platform webhook features).",
+      "version": "0.2.0",
+      "description": "Slack integration: Web API connector (bot token), read-only user-token connectors that see what each person sees (their DMs, group DMs and channels, plus search), mrkdwn formatting skill, and an assistant agent that posts, reads, and summarizes conversations.",
       "author": "Sinas",
       "path": "packages/slack/package.yaml",
-      "sha256": "f04085f4e2ffe956d333b67dedb9c2047886f60c25591ff4c7c8c8a0600284ca",
-      "size": 18013,
+      "sha256": "143a246d0e41d59edaa1feb4c71f15511bc9b181d1fba5da1607dc4bab063115",
+      "size": 26241,
       "readme": "packages/slack/README.md"
     },
     {
