@@ -14,6 +14,7 @@ Since 0.2.0 it also has two read-only **user-token** connectors (requires Sinas 
 | Connector | `slack/user-api` | User token via per-user OAuth (Connect button). Read-only: auth.test, users.conversations, conversations info/history/replies, search.messages, permalinks, users (9 operations). Needs Sinas on an HTTPS URL. |
 | Connector | `slack/user-token-api` | The same 9 operations with a user token each person pastes as their private Secret `SLACK_USER_TOKEN`. Works on `http://localhost`. |
 | Connector | `slack/user-write-api` | Posts **as the user** with the same private Secret: `post-message` (chat.postMessage, thread replies) and `update-message` (chat.update, own messages only), plus `auth-test` to check the token's scopes. No delete. Needs the user scope `chat:write`. |
+| Connector | `slack/user-write-oauth-api` | The same three operations over per-user OAuth: each user clicks **Connect** and approves `chat:write`; no pasted token. Needs Sinas on HTTPS. |
 | Skill | `slack/formatting` | mrkdwn (≠ markdown), mentions, threading semantics, `ok:false` error handling |
 | Agent | `slack/assistant` | Post, thread-reply, summarize channels/threads, DM; answers inbound mentions/DMs |
 | Function | `slack/events_handler` | Fast Events API receiver: challenge echo, bot/loop filtering, enqueue (raw-mode webhook at `slack/events`) |
@@ -132,6 +133,14 @@ The read scopes are not enough: the token needs `chat:write` as a **user** scope
 1. In the Slack app, **OAuth & Permissions → User Token Scopes**: add `chat:write` (or uncomment it in [`app-manifest.yaml`](app-manifest.yaml) under **App Manifest**).
 2. **Reinstall to Workspace** and approve.
 3. Copy the **User OAuth Token** (`xoxp-...`) again and replace the value of your private Secret `SLACK_USER_TOKEN` in Sinas. Slack may keep the same token string, but replacing it makes sure the stored token carries the new scope.
+
+### Over OAuth instead (`slack/user-write-oauth-api`)
+
+`slack/user-write-oauth-api` has the same operations (`auth-test`, `post-message`, `update-message`; tool names `connector__slack__user-write-oauth-api__…`), but each user connects it with OAuth instead of storing a token, like `slack/user-api`. Its authorize URL asks only for the user scope `chat:write`, so reading and posting stay separate grants: someone can connect reading without ever allowing posts.
+
+1. In the Slack app, add the user scope `chat:write` (above) and the redirect URL `https://<your-sinas-domain>/auth/connectors/oauth/callback` if it isn't there yet.
+2. Each user clicks **Connect** on `slack/user-write-oauth-api` in the Sinas console and approves posting.
+3. Point the agent and its approval rules at `slack/user-write-oauth-api`; the globs above (`connector__*__user-write-api__*`) don't match it, so write them for `user-write-oauth-api`.
 
 Without the scope, `post-message` answers `ok: false` with `missing_scope`.
 
