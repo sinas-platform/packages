@@ -8,6 +8,8 @@ Google Drive and Docs integration for Sinas with per-user OAuth. The `gdrive/lib
 |---|---|---|
 | Connector | `gdrive/drive-api` | Drive v3: search, metadata, Docs→markdown export, copy, folders, rename/trash, permissions, revisions, comments (10 operations) |
 | Connector | `gdrive/docs-api` | Docs v1: structured read, create, batchUpdate editing (3 operations) |
+| Connector | `gdrive/drive-readonly` | Drive v3, read-only (`drive.readonly`): the user, the changes feed, file lists, revisions, comments (6 operations), for pipelines that follow what changed |
+| Connector | `gdrive/activity-readonly` | Drive Activity v2, read-only (`drive.activity.readonly`): who did what, incl. comment mentions and assignments (1 operation) |
 | Skill | `gdrive/search-syntax` | The Drive `q` query language + recipes |
 | Skill | `gdrive/docs-editing` | batchUpdate patterns: template-fill, append, index pitfalls |
 | Agent | `gdrive/librarian` | Find/read/summarize, template-based doc creation, edits, sharing |
@@ -22,6 +24,8 @@ Follow the shared [Google OAuth setup guide](../../GOOGLE-SETUP.md): enable **bo
 | `GDRIVE_CLIENT_SECRET` | secret | OAuth client secret (package-scoped name, same value is fine) |
 
 Each user clicks **Connect** on either connector in the console (both share the credentials; each needs its own connect — one consent covers the shared scope).
+
+For the read-only connectors, also enable the **Google Drive Activity API** and add the scopes `https://www.googleapis.com/auth/drive.readonly` and `https://www.googleapis.com/auth/drive.activity.readonly` to the consent screen. Each read-only connector is its own connect.
 
 ## Design choices worth knowing
 
