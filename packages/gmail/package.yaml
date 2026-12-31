@@ -9,7 +9,8 @@ package:
   description: >
     Gmail integration: Gmail API v1 connector with per-user OAuth, search
     and message-format skills, and an inbox assistant for triage,
-    summarizing, labeling, and drafting replies.
+    summarizing, labeling, and drafting replies. Install it once per mailbox
+    (requires Sinas >= 0.5.0).
   author: Sinas
   url: https://github.com/sinas-platform/sinas-packages
 

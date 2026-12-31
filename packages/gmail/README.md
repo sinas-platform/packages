@@ -25,7 +25,7 @@ After install, each user clicks **Connect** on the connector in the console. For
 
 ## Several mailboxes
 
-Install the package once per mailbox: everyone's own next to a shared one (sales@, support@, a team inbox). Each install has an install name (*Install as* in the console, `instance` in the API) and its own resources under it: `gmail-sales/gmail-api`, `gmail-sales/gmail-readonly`, its own skills and assistant. Its connectors are separate, so a user's sign-in to one never replaces their sign-in to another. A shared mailbox is a Google account of its own: whoever connects that install's connectors signs in as that account.
+Since 0.3.0 (requires Sinas ≥ 0.5.0, which resolves `${{ install.name }}` and installs a package more than once; on Sinas 0.4 stay on gmail 0.2.0), install the package once per mailbox: everyone's own next to a shared one (sales@, support@, a team inbox). Each install has an install name (*Install as* in the console, `instance` in the API) and its own resources under it: `gmail-sales/gmail-api`, `gmail-sales/gmail-readonly`, its own skills and assistant. Its connectors are separate, so a user's sign-in to one never replaces their sign-in to another. A shared mailbox is a Google account of its own: whoever connects that install's connectors signs in as that account.
 
 ```
 POST /api/v1/packages/install  {"repository": "sinas-official", "package": "gmail", "instance": "gmail-sales",
