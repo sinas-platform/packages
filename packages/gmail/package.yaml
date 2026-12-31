@@ -2,11 +2,15 @@ apiVersion: sinas.co/v1
 kind: SinasPackage
 package:
   name: gmail
-  version: "0.2.0"
+  version: "0.3.0"
+  # Install it once per mailbox (a shared sales or team inbox next to everyone's own): each install, under its
+  # own install name, has its own connectors and so its own sign-in per user. The first keeps the name gmail.
+  multiInstance: true
   description: >
     Gmail integration: Gmail API v1 connector with per-user OAuth, search
     and message-format skills, and an inbox assistant for triage,
-    summarizing, labeling, and drafting replies.
+    summarizing, labeling, and drafting replies. Install it once per mailbox
+    (requires Sinas >= 0.5.0).
   author: Sinas
   url: https://github.com/sinas-platform/sinas-packages
 
@@ -34,7 +38,7 @@ spec:
   # Connector
   # ─────────────────────────────────────────────
   connectors:
-    - namespace: gmail
+    - namespace: ${{ install.name }}
       name: gmail-api
       description: >
         Gmail API v1: search, read messages and threads, labels, archive/
@@ -70,7 +74,7 @@ spec:
           path: /gmail/v1/users/me/messages
           description: >
             Search messages with Gmail query syntax (q). Returns message ids
-            only — follow up with get-message. Fetch the gmail/search-operators
+            only — follow up with get-message. Fetch the ${{ install.name }}/search-operators
             skill for the query language.
           requestBodyMapping: query
           parameters:
@@ -92,7 +96,7 @@ spec:
           description: >
             Get a message. Use format=metadata with metadataHeaders for
             triage (cheap); format=full for the body (fetch the
-            gmail/message-format skill to decode the payload).
+            ${{ install.name }}/message-format skill to decode the payload).
           requestBodyMapping: path_and_query
           parameters:
             type: object
@@ -208,7 +212,7 @@ spec:
           description: >
             Create a draft. message.raw is a base64url-encoded RFC 2822
             message — build it with code execution (see the
-            gmail/message-format skill). Include threadId to draft a reply.
+            ${{ install.name }}/message-format skill). Include threadId to draft a reply.
           requestBodyMapping: json
           parameters:
             type: object
@@ -277,7 +281,7 @@ spec:
 
     # Read-only, for pipelines that follow a user's inbox (gmail.readonly).
     # Its own connect: a user who only syncs never grants modify or send.
-    - namespace: gmail
+    - namespace: ${{ install.name }}
       name: gmail-readonly
       description: >
         Gmail API v1, read-only: the profile, mailbox history since a
@@ -352,7 +356,7 @@ spec:
   # Skills
   # ─────────────────────────────────────────────
   skills:
-    - namespace: gmail
+    - namespace: ${{ install.name }}
       name: search-operators
       description: >
         Gmail search query syntax: operators, date filters, label logic,
@@ -396,7 +400,7 @@ spec:
           calls with format=metadata to triage cheaply.
         - Searches match whole words; there is no substring matching.
 
-    - namespace: gmail
+    - namespace: ${{ install.name }}
       name: message-format
       description: >
         Gmail message payload structure (MIME tree, base64url bodies) and
@@ -457,7 +461,7 @@ spec:
   # Agents
   # ─────────────────────────────────────────────
   agents:
-    - namespace: gmail
+    - namespace: ${{ install.name }}
       name: assistant
       description: >
         Inbox assistant: search and summarize mail, triage and label,
@@ -466,7 +470,7 @@ spec:
       systemTools:
         - codeExecution
       enabledConnectors:
-        - connector: gmail/gmail-api
+        - connector: ${{ install.name }}/gmail-api
           operations:
             - get-profile
             - search-messages
@@ -480,19 +484,19 @@ spec:
             - create-draft
             - list-drafts
       enabledSkills:
-        - skill: gmail/search-operators
+        - skill: ${{ install.name }}/search-operators
           preload: false
-        - skill: gmail/message-format
+        - skill: ${{ install.name }}/message-format
           preload: false
       systemPrompt: |
         You are an email assistant working on the user's Gmail account.
 
         Reading and triage:
-        - Search with search-messages (fetch gmail/search-operators for
+        - Search with search-messages (fetch ${{ install.name }}/search-operators for
           the query syntax), then get-message with format=metadata and
           metadataHeaders=["From","To","Subject","Date"] — the snippet
           plus headers is enough for triage. Only fetch format=full when
-          you must read the body; fetch gmail/message-format first and
+          you must read the body; fetch ${{ install.name }}/message-format first and
           decode base64url bodies with code execution.
         - Present inbox summaries compactly: sender, subject, one-line
           gist, age. Group by topic when it helps.
@@ -507,7 +511,7 @@ spec:
         Drafting:
         - You prepare drafts; the user reviews and sends them in Gmail.
           Build the RFC 2822 raw message with code execution per the
-          gmail/message-format skill, pass threadId and In-Reply-To for
+          ${{ install.name }}/message-format skill, pass threadId and In-Reply-To for
           replies, and show the user the exact text before creating the
           draft.
         - Match the user's tone from the thread; keep replies short.
