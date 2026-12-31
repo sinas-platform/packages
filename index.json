@@ -38,12 +38,13 @@
     },
     {
       "name": "gmail",
-      "version": "0.2.0",
+      "version": "0.3.0",
       "description": "Gmail integration: Gmail API v1 connector with per-user OAuth, search and message-format skills, and an inbox assistant for triage, summarizing, labeling, and drafting replies.",
       "author": "Sinas",
       "path": "packages/gmail/package.yaml",
-      "sha256": "89fcfbd7f7c6d78ce2b5574e15459d1afe9b073618c7312f0d350235ec853ec8",
-      "size": 19062,
+      "sha256": "f15eab8d13fc4f064d2d4f8060405051bfeaa2d427424500b90b62bb8430ae95",
+      "size": 19501,
+      "multiInstance": true,
       "readme": "packages/gmail/README.md"
     },
     {
