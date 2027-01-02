@@ -450,8 +450,11 @@ spec:
                         token = "<" + token
                     if not token.endswith(">"):
                         token = token + ">"
-                    if token != "<>":
-                        ids.append(token)
+                    if token == "<>":
+                        continue
+                    if len(token) > 900 or any(not 33 <= ord(c) <= 126 for c in token):
+                        raise ValueError(f"{field}: not a Message-ID: {token[:80]!r}")
+                    ids.append(token)
                 return ids
 
             to = addresses("to")
@@ -459,8 +462,10 @@ spec:
                 raise ValueError("to needs at least one address")
 
             # 7-bit on the wire: non-ASCII headers are RFC 2047-encoded, the
-            # body quoted-printable or base64.
-            msg = EmailMessage(policy=SMTP.clone(cte_type="7bit"))
+            # body quoted-printable or base64. refold_source="none" keeps the
+            # raw In-Reply-To/References values below as written: Message-IDs
+            # must never become encoded words, which a long one otherwise would.
+            msg = EmailMessage(policy=SMTP.clone(cte_type="7bit", refold_source="none"))
             msg["To"] = to
             for field, header in (("cc", "Cc"), ("bcc", "Bcc")):
                 found = addresses(field)
@@ -473,11 +478,12 @@ spec:
                 raise ValueError("inReplyTo takes one Message-ID")
             references = message_ids(input_data.get("references"), "references")
             if in_reply_to:
-                msg["In-Reply-To"] = in_reply_to[0]
+                msg.set_raw("In-Reply-To", in_reply_to[0])
                 if in_reply_to[0] not in references:
                     references.append(in_reply_to[0])
             if references:
-                msg["References"] = " ".join(references)
+                # One Message-ID per line, folded by hand.
+                msg.set_raw("References", "\n ".join(references))
 
             msg.set_content(input_data.get("body") or "", charset="utf-8")
 

@@ -42,8 +42,8 @@
       "description": "Gmail integration: Gmail API v1 connector with per-user OAuth, draft and send tools that take readable fields, search and message-format skills, and an inbox assistant for triage, summarizing, labeling, and drafting replies.",
       "author": "Sinas",
       "path": "packages/gmail/package.yaml",
-      "sha256": "3098c420f2d712d7e4604e2ea16cfe0dd7208a249da96e2ab5537b4fbfdc4462",
-      "size": 27981,
+      "sha256": "7e0121d04f5b507276d829451946e76c87ebcbe82476835209059df76e57e8ee",
+      "size": 28472,
       "readme": "packages/gmail/README.md"
     },
     {

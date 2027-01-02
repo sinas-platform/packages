@@ -151,6 +151,28 @@ class BuildRawMessageTest(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     build(to=to, subject="s", body="x")
 
+    def test_long_message_ids_stay_literal(self):
+        answered = "<CAKx" + "a" * 90 + "@mail.gmail.com>"
+        earlier = [f"<ref{i}-" + "b" * 40 + "@mail.example.com>" for i in range(4)]
+        result = build(
+            to=["a@example.com"], subject="Re: s", body="x",
+            inReplyTo=answered, references=" ".join(earlier),
+        )
+        raw_bytes = base64.urlsafe_b64decode(result["raw"])
+        header_block = raw_bytes.split(b"\r\n\r\n", 1)[0].decode("ascii")
+        self.assertNotIn("=?", header_block)
+        self.assertIn(f"In-Reply-To: {answered}\r\n", header_block)
+        self.assertTrue(all(len(line) <= 998 for line in header_block.split("\r\n")))
+        msg = decode(result)
+        self.assertEqual(msg["In-Reply-To"], answered)
+        self.assertEqual(msg["References"].split(), earlier + [answered])
+
+    def test_bad_message_ids_are_refused(self):
+        for value in ("<café@example.com>", "<" + "a" * 950 + "@x>"):
+            with self.subTest(value=value[:20]):
+                with self.assertRaises(ValueError):
+                    build(to=["a@example.com"], subject="s", body="x", inReplyTo=value)
+
     def test_two_in_reply_to_ids_are_refused(self):
         with self.assertRaises(ValueError):
             build(to=["a@example.com"], subject="s", body="x", inReplyTo="<a@x> <b@x>")
