@@ -43,7 +43,7 @@ Hard-won, live-verified knowledge for writing Sinas packages. Everything here wa
 
 - Assume the runtime's `sinas` SDK is older than the SDK repo. For platform calls use **raw HTTP** against the runtime API with `context["access_token"]`: `POST {base}/agents/{ns}/{name}/invoke` (`message`, `session_key`), `POST {base}/functions/{ns}/{name}/execute/async` (`{"input": ...}`). Take the base URL as a variable (`SINAS_INTERNAL_URL`, default `http://host.docker.internal:8000`).
 - `${{ vars.X }}` substitutes anywhere in the YAML — including **inside function code strings** and webhook paths. Secrets are read from `context["secrets"]["NAME"]`.
-- Agents needing to compute (MIME building, base64 decoding) can use the `codeExecution` system tool instead of a helper function — see the gmail package.
+- Agents needing to compute (base64 decoding) can use the `codeExecution` system tool instead of a helper function. When a person should be able to read what a tool does, as with a write behind an approval, put the computation in a function step of an `asTool` pipeline instead, so the tool's arguments stay readable — see the gmail package's `compose-draft` (a function builds the MIME message, a connector step sends it as the calling user).
 
 ## Variables & secrets
 
