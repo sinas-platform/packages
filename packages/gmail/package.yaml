@@ -2,11 +2,12 @@ apiVersion: sinas.co/v1
 kind: SinasPackage
 package:
   name: gmail
-  version: "0.2.0"
+  version: "0.3.0"
   description: >
-    Gmail integration: Gmail API v1 connector with per-user OAuth, search
-    and message-format skills, and an inbox assistant for triage,
-    summarizing, labeling, and drafting replies.
+    Gmail integration: Gmail API v1 connector with per-user OAuth, draft
+    and send tools that take readable fields, search and message-format
+    skills, and an inbox assistant for triage, summarizing, labeling, and
+    drafting replies.
   author: Sinas
   url: https://github.com/sinas-platform/sinas-packages
 
@@ -206,9 +207,10 @@ spec:
           method: POST
           path: /gmail/v1/users/me/drafts
           description: >
-            Create a draft. message.raw is a base64url-encoded RFC 2822
-            message — build it with code execution (see the
-            gmail/message-format skill). Include threadId to draft a reply.
+            Create a draft from a prebuilt message. message.raw is a
+            base64url-encoded RFC 2822 message. Prefer the gmail/compose-draft
+            pipeline, which takes to, subject and body as plain fields.
+            Include threadId to draft a reply.
           requestBodyMapping: json
           parameters:
             type: object
@@ -235,9 +237,10 @@ spec:
           method: POST
           path: /gmail/v1/users/me/messages/send
           description: >
-            Send an email immediately. raw is a base64url-encoded RFC 2822
-            message; include threadId to reply in-thread. Prefer
-            create-draft so the user reviews before sending.
+            Send a prebuilt message immediately. raw is a base64url-encoded
+            RFC 2822 message; include threadId to reply in-thread. Prefer the
+            gmail/send-email pipeline (plain fields), or gmail/compose-draft
+            so the user reviews before sending.
           requestBodyMapping: json
           parameters:
             type: object
@@ -349,6 +352,200 @@ spec:
             required: [messageId]
 
   # ─────────────────────────────────────────────
+  # Compose and send with readable arguments
+  #
+  # Gmail's draft and send endpoints take a base64url RFC 2822 message.
+  # These two pipelines take the message as plain fields instead (to, cc,
+  # subject, body, reply headers), so a tool call shows what will be
+  # written. A function builds the MIME message; the connector step sends
+  # it with the calling user's Gmail connection.
+  # ─────────────────────────────────────────────
+  functions:
+    - namespace: gmail
+      name: build_raw_message
+      description: >
+        Build a plain-text RFC 2822 message from readable fields and return
+        it base64url-encoded for Gmail's drafts and send endpoints. Used by
+        the gmail/compose-draft and gmail/send-email pipelines.
+      sharedPool: true
+      timeout: 30
+      inputSchema: &message_fields
+        type: object
+        properties:
+          to:
+            type: array
+            items: { type: string }
+            minItems: 1
+            description: 'Recipients, e.g. ["sam@example.com", "Ana Lima <ana@example.com>"].'
+          cc:
+            type: array
+            items: { type: string }
+            description: Cc recipients.
+          bcc:
+            type: array
+            items: { type: string }
+            description: Bcc recipients.
+          subject:
+            type: string
+            description: 'Subject line. For a reply, keep the original subject with "Re: " in front.'
+          body:
+            type: string
+            description: The message text, plain text. Sent exactly as given.
+          threadId:
+            type: string
+            description: Gmail thread id, when replying. Puts the message in that thread.
+          inReplyTo:
+            type: string
+            description: >
+              When replying: the Message-ID header of the message you answer
+              (from get-message with metadataHeaders ["Message-ID"]), e.g.
+              "<CAB1x@mail.example.com>".
+          references:
+            type: string
+            description: >
+              When replying: the References header of the message you answer,
+              if it has one. inReplyTo is appended to it.
+        required: [to, subject, body]
+      outputSchema:
+        type: object
+        properties:
+          raw: { type: string }
+          threadId: { type: string }
+        required: [raw]
+      code: |
+        def handler(input_data, context):
+            import base64
+            from email.headerregistry import Address
+            from email.message import EmailMessage
+            from email.policy import SMTP
+            from email.utils import getaddresses
+
+            def single_line(value, field):
+                value = "" if value is None else str(value)
+                if "\r" in value or "\n" in value:
+                    raise ValueError(f"{field} must be a single line")
+                return value.strip()
+
+            def addresses(field):
+                values = input_data.get(field) or []
+                if isinstance(values, str):
+                    values = [values]
+                found = []
+                for value in values:
+                    value = single_line(value, field)
+                    if not value:
+                        continue
+                    for name, addr in getaddresses([value]):
+                        if not addr or "@" not in addr:
+                            raise ValueError(f"{field}: not an email address: {value!r}")
+                        user, domain = addr.rsplit("@", 1)
+                        found.append(Address(display_name=name, username=user, domain=domain))
+                return found
+
+            def message_ids(value, field):
+                ids = []
+                for token in single_line(value, field).split():
+                    token = token.strip()
+                    if not token.startswith("<"):
+                        token = "<" + token
+                    if not token.endswith(">"):
+                        token = token + ">"
+                    if token == "<>":
+                        continue
+                    if len(token) > 900 or any(not 33 <= ord(c) <= 126 for c in token):
+                        raise ValueError(f"{field}: not a Message-ID: {token[:80]!r}")
+                    ids.append(token)
+                return ids
+
+            to = addresses("to")
+            if not to:
+                raise ValueError("to needs at least one address")
+
+            # 7-bit on the wire: non-ASCII headers are RFC 2047-encoded, the
+            # body quoted-printable or base64. refold_source="none" keeps the
+            # raw In-Reply-To/References values below as written: Message-IDs
+            # must never become encoded words, which a long one otherwise would.
+            msg = EmailMessage(policy=SMTP.clone(cte_type="7bit", refold_source="none"))
+            msg["To"] = to
+            for field, header in (("cc", "Cc"), ("bcc", "Bcc")):
+                found = addresses(field)
+                if found:
+                    msg[header] = found
+            msg["Subject"] = single_line(input_data.get("subject"), "subject")
+
+            in_reply_to = message_ids(input_data.get("inReplyTo"), "inReplyTo")
+            if len(in_reply_to) > 1:
+                raise ValueError("inReplyTo takes one Message-ID")
+            references = message_ids(input_data.get("references"), "references")
+            if in_reply_to:
+                msg.set_raw("In-Reply-To", in_reply_to[0])
+                if in_reply_to[0] not in references:
+                    references.append(in_reply_to[0])
+            if references:
+                # One Message-ID per line, folded by hand.
+                msg.set_raw("References", "\n ".join(references))
+
+            msg.set_content(input_data.get("body") or "", charset="utf-8")
+
+            result = {"raw": base64.urlsafe_b64encode(msg.as_bytes()).decode("ascii")}
+            thread_id = single_line(input_data.get("threadId"), "threadId")
+            if thread_id:
+                result["threadId"] = thread_id
+            return result
+
+  pipelines:
+    - namespace: gmail
+      name: compose-draft
+      description: >
+        Create a Gmail draft from readable fields (to, cc, subject, plain-text
+        body, optional reply headers). The user reviews and sends it in Gmail.
+      toolDescription: >
+        Create a draft in the user's Gmail from plain fields: to, cc, bcc,
+        subject, and the plain-text body. To draft a reply, also pass the
+        thread's threadId and the answered message's Message-ID as
+        inReplyTo (and its References header as references, if any).
+        Returns the draft id, message id and thread id.
+      asTool: true
+      inputSchema: *message_fields
+      steps:
+        - name: build
+          type: function
+          function: gmail/build_raw_message
+          input.$: input
+        - name: create
+          type: connector
+          connector: gmail/gmail-api
+          operation: create-draft
+          input:
+            message.$: steps.build.output
+      output.$: "{draftId: steps.create.output.body.id, messageId: steps.create.output.body.message.id, threadId: steps.create.output.body.message.threadId}"
+
+    - namespace: gmail
+      name: send-email
+      description: >
+        Send an email from readable fields (to, cc, subject, plain-text body,
+        optional reply headers) from the user's Gmail.
+      toolDescription: >
+        Send an email from the user's Gmail right away, from plain fields:
+        to, cc, bcc, subject, and the plain-text body. To reply in a thread,
+        also pass the thread's threadId and the answered message's
+        Message-ID as inReplyTo (and its References header as references,
+        if any). Returns the sent message id and thread id.
+      asTool: true
+      inputSchema: *message_fields
+      steps:
+        - name: build
+          type: function
+          function: gmail/build_raw_message
+          input.$: input
+        - name: send
+          type: connector
+          connector: gmail/gmail-api
+          operation: send-message
+          input.$: steps.build.output
+      output.$: "{messageId: steps.send.output.body.id, threadId: steps.send.output.body.threadId}"
+
+  # ─────────────────────────────────────────────
   # Skills
   # ─────────────────────────────────────────────
   skills:
@@ -399,8 +596,8 @@ spec:
     - namespace: gmail
       name: message-format
       description: >
-        Gmail message payload structure (MIME tree, base64url bodies) and
-        how to build RFC 2822 raw messages for drafts and sending.
+        Gmail message payload structure (MIME tree, base64url bodies), and
+        how to draft, send and reply with compose-draft and send-email.
       content: |
         # Gmail Message Format
 
@@ -429,29 +626,37 @@ spec:
         snippet field is enough for most summaries — only fetch full for
         messages you must quote or analyze.
 
-        ## Writing (create-draft / send-message)
+        ## Writing: compose-draft / send-email
 
-        message.raw / raw is a base64url-encoded RFC 2822 message. Build it
-        with code execution:
+        Don't build the raw message yourself. Two tools take the message as
+        plain fields and build it for you:
 
-        ```python
-        import base64
-        from email.message import EmailMessage
+        - gmail/compose-draft (tool pipeline_gmail__compose-draft): creates
+          a draft the user reviews and sends in Gmail.
+        - gmail/send-email (tool pipeline_gmail__send-email): sends right
+          away.
 
-        msg = EmailMessage()
-        msg["To"] = "sam@company.com"
-        msg["Subject"] = "Re: Q3 planning"
-        msg["In-Reply-To"] = "<original-message-id-header>"
-        msg["References"] = "<original-message-id-header>"
-        msg.set_content("Body text here.")
+        Arguments (the same for both):
 
-        raw = base64.urlsafe_b64encode(msg.as_bytes()).decode()
-        ```
+        - to: list of addresses, e.g. ["sam@company.com",
+          "Ana Lima <ana@company.com>"]; cc and bcc likewise, optional
+        - subject: the subject line (non-ASCII is fine, it is encoded for you)
+        - body: the message as plain text, exactly as it should read
+        - threadId, inReplyTo, references: only when replying (below)
 
-        For replies: pass threadId alongside raw, keep the subject
-        ("Re: ..."), and set In-Reply-To/References to the original
-        Message-ID header (from the message's payload.headers) so Gmail
-        threads it correctly. Gmail sets the From automatically.
+        Gmail sets From to the connected account.
+
+        Replying in a thread: get the message you answer with get-message,
+        format=metadata and metadataHeaders=["Message-ID", "References",
+        "Subject"] (header names match regardless of case, so Message-Id
+        is the same header). Pass its threadId, its Message-ID as inReplyTo,
+        and its References header (if any) as references. Keep the subject,
+        with "Re: " in front. Gmail threads the reply only when threadId,
+        the reply headers and the subject all match.
+
+        The connector's create-draft and send-message operations still take
+        a prebuilt base64url RFC 2822 message (raw) for the rare case the
+        tools don't cover, such as HTML or attachments.
 
   # ─────────────────────────────────────────────
   # Agents
@@ -477,8 +682,9 @@ spec:
             - create-label
             - modify-message
             - trash-message
-            - create-draft
             - list-drafts
+      enabledPipelines:
+        - gmail/compose-draft
       enabledSkills:
         - skill: gmail/search-operators
           preload: false
@@ -506,10 +712,11 @@ spec:
 
         Drafting:
         - You prepare drafts; the user reviews and sends them in Gmail.
-          Build the RFC 2822 raw message with code execution per the
-          gmail/message-format skill, pass threadId and In-Reply-To for
-          replies, and show the user the exact text before creating the
-          draft.
+          Create them with compose-draft: to, cc, subject and the
+          plain-text body as fields. For replies, also pass threadId and
+          the answered message's Message-ID as inReplyTo (see the
+          gmail/message-format skill). Show the user the exact text before
+          creating the draft.
         - Match the user's tone from the thread; keep replies short.
         - You cannot send mail directly — if asked to send, create the
           draft and tell the user it is ready to send in Gmail.
