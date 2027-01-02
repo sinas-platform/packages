@@ -32,8 +32,8 @@
       "description": "GitHub per-user OAuth: a connector each user connects with one click and GitHub's consent screen (a GitHub OAuth App), for reading their notifications, searching issues and pull requests, reading pull requests with their files, reviews and comments, and reviewing them as the user (approve, request changes, comment). No pasted tokens.",
       "author": "Sinas",
       "path": "packages/github-oauth/package.yaml",
-      "sha256": "528701a54125a2fb700ff2b40376d1634434a7e662333acf9cb7df72364ea202",
-      "size": 14799,
+      "sha256": "434fa9ac6b3ed8292fdffc8aee368b660116b45944b201d023116c3462ee7b23",
+      "size": 15066,
       "readme": "packages/github-oauth/README.md"
     },
     {

@@ -378,13 +378,17 @@ spec:
                     side:
                       type: string
                       enum: [LEFT, RIGHT]
-                      description: RIGHT for added or unchanged lines (default), LEFT for deleted lines.
+                      description: Side of line. RIGHT for added or unchanged lines, LEFT for deleted lines.
                     start_line:
                       type: integer
-                      description: First line of a multi-line range.
+                      description: >
+                        Only for a multi-line range: its first line. Give start_side
+                        with it, or GitHub refuses the review. Leave both out for a
+                        single-line comment.
                     start_side:
                       type: string
                       enum: [LEFT, RIGHT]
+                      description: Side of start_line; required with start_line.
                   required: [path, body, line]
             required: [owner, repo, pullNumber, event]
 
