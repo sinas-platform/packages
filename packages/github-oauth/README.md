@@ -26,7 +26,7 @@ pull requests they reach, and reviewing pull requests as them.
 | `list-issue-comments` | Conversation comments on a pull request or issue |
 | `search-issues` | Issue and pull request search with GitHub qualifiers |
 | `get-file-content` | A file or directory at a branch, tag or commit (base64 content) |
-| `create-review` | **Write.** Submit a review: `APPROVE`, `REQUEST_CHANGES` or `COMMENT`, with body and inline comments |
+| `create-review` | **Write.** Submit a review: `APPROVE`, `REQUEST_CHANGES` or `COMMENT`, with body and single-line inline comments |
 | `comment-on-issue` | **Write.** Post a conversation comment on a pull request or issue |
 
 Reads are named `get-`, `list-` and `search-`; the two writes are not, so
