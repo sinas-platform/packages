@@ -38,6 +38,7 @@ Install the sinas/package-author package
 | [slack](packages/slack/) | Slack Web API via bot token, plus read-only user-token connectors (per-user OAuth or a pasted token) that see a person's DMs, group DMs, channels and search. ⚠️ Inbound events are experimental/parked: they rely on handler functions until webhook filters/handshake support land. |
 | [telegram](packages/telegram/) | Telegram Bot API: notifications, formatted reports, and fully declarative inbound chat (message the bot → agent replies, per-chat memory). |
 | [github](packages/github/) | GitHub REST API: issues, PRs with diffs, CI runs, code search, notifications, and a declarative issues/PRs/comments webhook. |
+| [github-oauth](packages/github-oauth/) | GitHub with per-user OAuth: notifications, issue and PR search, PRs with files, reviews and comments, and reviewing (approve, request changes, comment) as the connected user. |
 | [way-of-working](packages/way-of-working/) | A preloadable skill that makes an agent work like Claude Code (files in the workbench, verification by code, references instead of pasted content, questions only when blocked), plus an exemplar agent wired for the full loop. Needs the Sinas dev line after 0.4. |
 
 ## Package structure

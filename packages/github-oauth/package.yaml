@@ -2,12 +2,13 @@ apiVersion: sinas.co/v1
 kind: SinasPackage
 package:
   name: github-oauth
-  version: "0.1.0"
+  version: "0.2.0"
   description: >
     GitHub per-user OAuth: a connector each user connects with one click and
     GitHub's consent screen (a GitHub OAuth App), for reading their
-    notifications and the issues and pull requests they reach. No pasted
-    tokens.
+    notifications, searching issues and pull requests, reading pull requests
+    with their files, reviews and comments, and reviewing them as the user
+    (approve, request changes, comment). No pasted tokens.
   author: Sinas
   url: https://github.com/sinas-platform/sinas-packages
 
@@ -28,9 +29,11 @@ spec:
       name: user-api
       description: >
         GitHub REST API as the connected user (OAuth App user token):
-        who they are and their notifications. Scopes: notifications, and
-        repo to read the issues, pull requests and comments the
-        notifications point at in private repositories.
+        who they are, their notifications, issue and pull request search,
+        pull requests with their files, commits, reviews and comments, file
+        contents, and two writes: submitting a review and commenting on a
+        pull request. Scopes: notifications, read:user, and repo for
+        private repositories (which also allows the writes).
       baseUrl: https://api.github.com
       auth:
         type: oauth2_authorization_code
@@ -83,3 +86,325 @@ spec:
                 description: At most 50.
               page:
                 type: integer
+
+        # ── Pull requests ──
+        - name: list-pulls
+          method: GET
+          path: /repos/{{ owner }}/{{ repo }}/pulls
+          description: List a repo's pull requests.
+          requestBodyMapping: path_and_query
+          parameters:
+            type: object
+            properties:
+              owner:
+                type: string
+              repo:
+                type: string
+              state:
+                type: string
+                enum: [open, closed, all]
+                description: Default open.
+              head:
+                type: string
+                description: 'Filter by head branch as "user:ref-name" or "org:ref-name".'
+              base:
+                type: string
+                description: Filter by base branch name.
+              sort:
+                type: string
+                enum: [created, updated, popularity, long-running]
+                description: Default created.
+              direction:
+                type: string
+                enum: [asc, desc]
+              per_page:
+                type: integer
+                description: At most 100.
+              page:
+                type: integer
+            required: [owner, repo]
+
+        - name: get-pull
+          method: GET
+          path: /repos/{{ owner }}/{{ repo }}/pulls/{{ pullNumber }}
+          description: >
+            Get one pull request: title, body, state, draft, head and base
+            branches with the head commit SHA, mergeability, requested
+            reviewers, and changed-file and line counts.
+          requestBodyMapping: path_and_query
+          parameters:
+            type: object
+            properties:
+              owner:
+                type: string
+              repo:
+                type: string
+              pullNumber:
+                type: integer
+            required: [owner, repo, pullNumber]
+
+        - name: list-pull-files
+          method: GET
+          path: /repos/{{ owner }}/{{ repo }}/pulls/{{ pullNumber }}/files
+          description: >
+            List a pull request's changed files, each with its unified diff in
+            the "patch" field: the way to read the actual changes. GitHub
+            returns at most 3000 files and leaves out the patch of very
+            large diffs.
+          requestBodyMapping: path_and_query
+          parameters:
+            type: object
+            properties:
+              owner:
+                type: string
+              repo:
+                type: string
+              pullNumber:
+                type: integer
+              per_page:
+                type: integer
+                description: At most 100; keep it small (5-15), patches are large.
+              page:
+                type: integer
+            required: [owner, repo, pullNumber]
+
+        - name: list-pull-commits
+          method: GET
+          path: /repos/{{ owner }}/{{ repo }}/pulls/{{ pullNumber }}/commits
+          description: List a pull request's commits, oldest first (at most 250).
+          requestBodyMapping: path_and_query
+          parameters:
+            type: object
+            properties:
+              owner:
+                type: string
+              repo:
+                type: string
+              pullNumber:
+                type: integer
+              per_page:
+                type: integer
+                description: At most 100.
+              page:
+                type: integer
+            required: [owner, repo, pullNumber]
+
+        - name: list-pull-reviews
+          method: GET
+          path: /repos/{{ owner }}/{{ repo }}/pulls/{{ pullNumber }}/reviews
+          description: >
+            List a pull request's reviews in chronological order, each with
+            its reviewer, state (APPROVED, CHANGES_REQUESTED, COMMENTED,
+            DISMISSED, PENDING), body and the commit it reviewed.
+          requestBodyMapping: path_and_query
+          parameters:
+            type: object
+            properties:
+              owner:
+                type: string
+              repo:
+                type: string
+              pullNumber:
+                type: integer
+              per_page:
+                type: integer
+                description: At most 100.
+              page:
+                type: integer
+            required: [owner, repo, pullNumber]
+
+        - name: list-pull-review-comments
+          method: GET
+          path: /repos/{{ owner }}/{{ repo }}/pulls/{{ pullNumber }}/comments
+          description: >
+            List a pull request's review comments: the inline comments on
+            lines of the diff, with file path, line and diff hunk. The
+            conversation comments are in list-issue-comments.
+          requestBodyMapping: path_and_query
+          parameters:
+            type: object
+            properties:
+              owner:
+                type: string
+              repo:
+                type: string
+              pullNumber:
+                type: integer
+              sort:
+                type: string
+                enum: [created, updated]
+                description: Default created.
+              direction:
+                type: string
+                enum: [asc, desc]
+                description: Ignored without sort.
+              since:
+                type: string
+                description: ISO 8601; only comments updated after.
+              per_page:
+                type: integer
+                description: At most 100.
+              page:
+                type: integer
+            required: [owner, repo, pullNumber]
+
+        - name: list-issue-comments
+          method: GET
+          path: /repos/{{ owner }}/{{ repo }}/issues/{{ issueNumber }}/comments
+          description: >
+            List the conversation comments on a pull request or issue (GitHub
+            shares the endpoint; issueNumber is the pull request number).
+            Inline review comments are in list-pull-review-comments.
+          requestBodyMapping: path_and_query
+          parameters:
+            type: object
+            properties:
+              owner:
+                type: string
+              repo:
+                type: string
+              issueNumber:
+                type: integer
+              since:
+                type: string
+                description: ISO 8601; only comments updated after.
+              per_page:
+                type: integer
+                description: At most 100.
+              page:
+                type: integer
+            required: [owner, repo, issueNumber]
+
+        # ── Search and files ──
+        - name: search-issues
+          method: GET
+          path: /search/issues
+          description: >
+            Search issues and pull requests across the repos the user can
+            see, with GitHub search qualifiers. Always add is:pr or is:issue,
+            e.g. "is:pr is:open review-requested:@me" or
+            "repo:owner/name is:pr author:someone".
+          requestBodyMapping: query
+          parameters:
+            type: object
+            properties:
+              q:
+                type: string
+              sort:
+                type: string
+                description: '"created", "updated", "comments", "reactions" or "interactions"; best match when omitted.'
+              order:
+                type: string
+                enum: [asc, desc]
+                description: Ignored without sort.
+              per_page:
+                type: integer
+                description: At most 100.
+              page:
+                type: integer
+            required: [q]
+
+        - name: get-file-content
+          method: GET
+          path: /repos/{{ owner }}/{{ repo }}/contents/{{ path }}
+          description: >
+            Get a file (or a directory listing) from a repo at a branch, tag
+            or commit. File content comes base64-encoded in "content", for
+            files up to 1 MB. To read a pull request's version of a file, use
+            its head SHA from get-pull as ref.
+          requestBodyMapping: path_and_query
+          parameters:
+            type: object
+            properties:
+              owner:
+                type: string
+              repo:
+                type: string
+              path:
+                type: string
+                description: File path within the repo, e.g. "src/app/main.py".
+              ref:
+                type: string
+                description: Branch, tag, or commit SHA (default branch if omitted).
+            required: [owner, repo, path]
+
+        # ── Writes (as the connected user) ──
+        - name: create-review
+          method: POST
+          path: /repos/{{ owner }}/{{ repo }}/pulls/{{ pullNumber }}/reviews
+          description: >
+            Submit a review on a pull request as the connected user: APPROVE,
+            REQUEST_CHANGES or COMMENT, with a markdown body and optional
+            inline comments. Pass the head SHA you reviewed (from get-pull)
+            as commit_id, so the review applies to that commit. GitHub
+            refuses approving or requesting changes on your own pull
+            request.
+          requestBodyMapping: path_and_json
+          parameters:
+            type: object
+            properties:
+              owner:
+                type: string
+              repo:
+                type: string
+              pullNumber:
+                type: integer
+              event:
+                type: string
+                enum: [APPROVE, REQUEST_CHANGES, COMMENT]
+              body:
+                type: string
+                description: Markdown review text. Required for REQUEST_CHANGES and COMMENT.
+              commit_id:
+                type: string
+                description: SHA of the commit reviewed; the latest commit when omitted.
+              comments:
+                type: array
+                description: >
+                  Inline comments. Each line must be inside the pull request's
+                  diff (the hunks in list-pull-files), or GitHub refuses the review.
+                items:
+                  type: object
+                  properties:
+                    path:
+                      type: string
+                      description: File path relative to the repo root.
+                    body:
+                      type: string
+                      description: Markdown comment text.
+                    line:
+                      type: integer
+                      description: Line number in the file; the last line of a multi-line range.
+                    side:
+                      type: string
+                      enum: [LEFT, RIGHT]
+                      description: RIGHT for added or unchanged lines (default), LEFT for deleted lines.
+                    start_line:
+                      type: integer
+                      description: First line of a multi-line range.
+                    start_side:
+                      type: string
+                      enum: [LEFT, RIGHT]
+                  required: [path, body, line]
+            required: [owner, repo, pullNumber, event]
+
+        - name: comment-on-issue
+          method: POST
+          path: /repos/{{ owner }}/{{ repo }}/issues/{{ issueNumber }}/comments
+          description: >
+            Post a conversation comment on a pull request or issue as the
+            connected user (markdown body; GitHub shares the endpoint, so
+            issueNumber is the pull request number).
+          requestBodyMapping: path_and_json
+          parameters:
+            type: object
+            properties:
+              owner:
+                type: string
+              repo:
+                type: string
+              issueNumber:
+                type: integer
+              body:
+                type: string
+            required: [owner, repo, issueNumber, body]
